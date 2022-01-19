@@ -324,7 +324,7 @@ class Helpers
 	}
 
 
-	/** @deprecated  use Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize() */
+	#[\Deprecated('use Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize()', since: '3.1.2')]
 	public static function createDebugPanel(
 		Connection $connection,
 		bool $explain,
@@ -337,7 +337,7 @@ class Helpers
 	}
 
 
-	/** @deprecated  use Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize() */
+	#[\Deprecated('use Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize()', since: '3.1.5')]
 	public static function initializeTracy(
 		Connection $connection,
 		bool $addBarPanel = false,

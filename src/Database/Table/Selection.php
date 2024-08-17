@@ -902,7 +902,7 @@ class Selection implements \Iterator, \ArrayAccess, \Countable
 
 		$types = array_column($this->explorer->getStructure()->getColumns($this->name), 'nativeType', 'name');
 		$isInteger = fn($value, $column) => (is_int($value) || (is_string($value) && (string) (int) $value === $value))
-			&& Nette\Database\Helpers::detectType($types[$column] ?? '') === Nette\Database\IStructure::FIELD_INTEGER;
+			&& Nette\Database\TypeConverter::detectType($types[$column] ?? '') === Nette\Database\IStructure::FIELD_INTEGER;
 
 		if (array_all($primaryKey, $isInteger)) {
 			// the key is what the database holds, so the remaining columns can wait for the first access

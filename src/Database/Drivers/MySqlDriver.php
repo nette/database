@@ -51,7 +51,7 @@ class MySqlDriver implements Nette\Database\Driver
 			throw new Nette\NotSupportedException('PHP ' . PHP_VERSION . ' does not escape strings safely in charset gb18030, update it or use utf8mb4.');
 		}
 
-		$this->convertBoolean = (bool) ($options['convertBoolean'] ?? $options['supportBooleans'] ?? false);
+		$this->convertBoolean = (bool) ($options['convertBoolean'] ?? true);
 	}
 
 

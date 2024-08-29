@@ -68,7 +68,7 @@ test('gb18030 is refused in PHP that does not escape it safely', function () {
 			Assert::same(strtoupper(bin2hex($value)), $connect()->fetchField('SELECT HEX(?)', $value));
 		} else {
 			Assert::exception(
-				$connect,
+				fn() => $connect()->connect(),
 				Nette\NotSupportedException::class,
 				'PHP %a% does not escape strings safely in charset gb18030, update it or use utf8mb4.',
 			);

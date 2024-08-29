@@ -42,7 +42,7 @@ test('mode NO_BACKSLASH_ESCAPES is refused', function () {
 		$asServerDefault + ['charset' => ''],
 	] as $options) {
 		Assert::exception(
-			fn() => $connect($options),
+			fn() => $connect($options)->connect(),
 			Nette\NotSupportedException::class,
 			"PDO does not work safely in SQL mode NO_BACKSLASH_ESCAPES, set a different one by option 'sqlmode'.",
 		);

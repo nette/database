@@ -140,13 +140,15 @@ class SQLiteEngine implements Engine
 		$pragma = version_compare($this->connection->getServerVersion(), '3.26', '>=')
 			? 'table_xinfo' // lists generated columns too
 			: 'table_info';
-		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table)->fetchAll();
-
 		// a primary key without an index of its own is an alias of rowid, which the database fills in
-		$indexes = $this->connection->query('PRAGMA index_list(?name)', $table)->fetchAll();
-		$rowid = !array_filter($indexes, fn($index) => ($index['origin'] ?? null) === 'pk');
+		$rowid = true;
+		$indexes = $this->connection->query('PRAGMA index_list(?name)', $table);
+		while ($index = $indexes->fetch()) {
+			$rowid = $rowid && ($index['origin'] ?? null) !== 'pk';
+		}
 
-		foreach ($rows as $row) {
+		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table);
+		while ($row = $rows->fetch()) {
 			if (($row['hidden'] ?? 0) === 1) { // hidden column of a virtual table
 				continue;
 			}

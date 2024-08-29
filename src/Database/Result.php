@@ -18,7 +18,7 @@ use function count;
  */
 class Result implements \Iterator
 {
-	private ?\PDOStatement $pdoStatement = null;
+	private ?Drivers\Result $result = null;
 	private Row|false|null $lastRow = null;
 	private int $lastRowKey = -1;
 	private bool $duplicatesChecked = false;
@@ -43,7 +43,7 @@ class Result implements \Iterator
 			if (str_starts_with($queryString, '::')) {
 				$connection->getConnection()->{substr($queryString, 2)}();
 			} else {
-				$this->pdoStatement = $connection->getConnection()->query($queryString, $params);
+				$this->result = $connection->getConnection()->query($queryString, $params);
 			}
 		} catch (\PDOException $e) {
 			throw $this->convertException($e);
@@ -57,13 +57,6 @@ class Result implements \Iterator
 	public function getConnection(): Connection
 	{
 		return $this->connection;
-	}
-
-
-	/** @internal */
-	public function getPdoStatement(): ?\PDOStatement
-	{
-		return $this->pdoStatement;
 	}
 
 
@@ -82,13 +75,13 @@ class Result implements \Iterator
 
 	public function getColumnCount(): ?int
 	{
-		return $this->pdoStatement ? $this->pdoStatement->columnCount() : null;
+		return $this->result?->getColumnCount();
 	}
 
 
 	public function getRowCount(): ?int
 	{
-		return $this->pdoStatement ? $this->pdoStatement->rowCount() : null;
+		return $this->result?->getRowCount();
 	}
 
 
@@ -172,20 +165,19 @@ class Result implements \Iterator
 		}
 
 		try {
-			$data = $this->pdoStatement?->fetch();
+			$data = $this->result?->fetch();
 		} catch (\PDOException $e) { // the database computes some rows only when they are read
 			throw $this->convertException($e);
 		}
 
-		if (!$data) {
-			$this->pdoStatement?->closeCursor();
+		if ($data === null) {
 			return null;
 
 		} elseif (!$this->duplicatesChecked) {
 			$this->duplicatesChecked = true;
-			if (count($data) !== $this->pdoStatement->columnCount()) {
-				$duplicates = Helpers::findDuplicates($this->pdoStatement);
-				trigger_error("Found duplicate columns in database result set: $duplicates.");
+			if (count($data) !== $this->result->getColumnCount()) {
+				$duplicates = array_filter(array_count_values(array_column($this->result->getColumnsInfo(), 'name')), fn($val) => $val > 1);
+				trigger_error("Found duplicate columns in database result set: '" . implode("', '", array_keys($duplicates)) . "'.");
 			}
 		}
 
@@ -280,17 +272,8 @@ class Result implements \Iterator
 	private function getColumnsMeta(): array
 	{
 		$res = [];
-		$metaTypeKey = $this->connection->getConnection()->metaTypeKey;
-		$count = $this->pdoStatement->columnCount();
-		for ($i = 0; $i < $count; $i++) {
-			$meta = $this->pdoStatement->getColumnMeta($i);
-			if (isset($meta[$metaTypeKey])) {
-				$res[$meta['name']] = [
-					'nativeType' => $meta[$metaTypeKey],
-					'size' => $meta['len'],
-					'scale' => $meta['precision'],
-				];
-			}
+		foreach ($this->result->getColumnsInfo() as $meta) {
+			$res[$meta['name']] = $meta;
 		}
 		return $res;
 	}

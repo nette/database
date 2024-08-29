@@ -17,7 +17,7 @@ test('EXPLAIN does not run the second statement again', function () {
 	$connection->query('CREATE TABLE explain_test (id INT)');
 	$panel = ConnectionPanel::initialize($connection, addBarPanel: true);
 
-	$connection->query('SELECT 1; INSERT INTO explain_test VALUES (1)')->getPdoStatement()->closeCursor();
+	$connection->query('SELECT 1; INSERT INTO explain_test VALUES (1)')->fetchAll();
 	Assert::notContains('nette-DbConnectionPanel-explain"', $panel->getPanel());
 
 	$connection->query('SELECT id FROM explain_test;');

@@ -13,8 +13,9 @@ use function count, is_array, strlen;
 
 /**
  * Provides database structure metadata with caching.
+ * @internal
  */
-class Structure implements IStructure
+class Structure
 {
 	/** @var array<callable(self): void>  Occurs after the structure is rebuilt, before it is cached; a failure prevents caching */
 	public array $onRebuild = [];

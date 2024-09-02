@@ -47,7 +47,7 @@ class Explorer
 	private int $transactionDepth = 0;
 	private ?Cache $cache = null;
 	private ?Conventions $conventions = null;
-	private ?IStructure $structure = null;
+	private ?Structure $structure = null;
 	private ?EntityMapping $entityMapping = null;
 
 
@@ -585,7 +585,7 @@ class Explorer
 
 
 	/** @internal */
-	public function getStructure(): IStructure
+	public function getStructure(): Structure
 	{
 		if (!$this->structure) {
 			$this->structure = new Structure($this->getDatabaseEngine(), $this->getCache());

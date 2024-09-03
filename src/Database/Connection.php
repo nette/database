@@ -61,6 +61,15 @@ class Connection
 		$this->rowNormalizer = ($options['newDateTime'] ?? null) === false
 			? fn(array $row, ResultSet $resultSet): array => Helpers::normalizeRow($row, $resultSet, DateTime::class)
 			: Helpers::normalizeRow(...);
+
+		$driver = explode(':', $dsn)[0];
+		$class = empty($options['driverClass'])
+			? (self::Drivers['pdo-' . $driver] ?? throw new \LogicException("Unknown PDO driver '$driver'."))
+			: $options['driverClass'];
+		if (!class_exists($class)) {
+			throw new Nette\InvalidStateException("Driver class '$class' not found.");
+		}
+		$this->driver = new $class;
 	}
 
 
@@ -86,17 +95,8 @@ class Connection
 			throw ConnectionException::from($e);
 		}
 
-		$driver = explode(':', $this->dsn)[0];
-		$class = empty($this->options['driverClass'])
-			? (self::Drivers['pdo-' . $driver] ?? throw new \LogicException("Unknown PDO driver '$driver'."))
-			: $this->options['driverClass'];
-		if (!class_exists($class)) {
-			throw new Nette\InvalidStateException("Driver class '$class' not found.");
-		}
-		$this->driver = new $class;
 		$this->engine = $this->driver->createEngine();
 		$this->pdo = $pdo;
-		$this->preprocessor = new SqlPreprocessor($this);
 		try {
 			$this->engine->initialize($this, $this->options);
 		} catch (\Throwable $e) {
@@ -359,6 +359,7 @@ class Connection
 	public function preprocess(string $sql, mixed ...$params): array
 	{
 		$this->connect();
+		$this->preprocessor ??= new SqlPreprocessor($this);
 		return $params
 			? (clone $this->preprocessor)->process(func_get_args()) // a parameter may run a query when converted to string
 			: [$sql, []];

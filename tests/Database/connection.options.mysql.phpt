@@ -62,16 +62,6 @@ test('connection that could not be set up is not used', function () {
 			"%a%Variable 'sql_mode' can't be set to the value of 'FOO'",
 		);
 	}
-
-	$options = ['lazy' => true, 'driverClass' => 'MissingDriver'];
-	$connection = new Nette\Database\Connection($args['dsn'], $args['username'], $args['password'], $options);
-	for ($i = 0; $i < 2; $i++) {
-		Assert::exception(
-			fn() => $connection->getPdo(),
-			Nette\InvalidStateException::class,
-			"Driver class 'MissingDriver' not found.",
-		);
-	}
 });
 
 

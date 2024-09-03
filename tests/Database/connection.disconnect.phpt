@@ -23,7 +23,7 @@ test('a failed connection is reported by every method that forces it', function 
 
 
 test('isInTransaction() does not force a connect', function () {
-	$connection = new Nette\Database\Connection('dsn', 'user', 'password', ['lazy' => true]);
+	$connection = new Nette\Database\Connection('sqlite::memory:', 'user', 'password', ['lazy' => true]);
 	Assert::false($connection->isInTransaction());
 });
 

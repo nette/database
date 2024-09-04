@@ -96,12 +96,6 @@ class PgSqlDriver implements Nette\Database\Driver
 	}
 
 
-	public function formatLike(string $value, int $pos): string
-	{
-		return $this->connection->quote(($pos <= 0 ? '%' : '') . addcslashes($value, '%_\\') . ($pos >= 0 ? '%' : ''));
-	}
-
-
 	public function applyLimit(string &$sql, ?int $limit, ?int $offset): void
 	{
 		if ($limit < 0 || $offset < 0) {

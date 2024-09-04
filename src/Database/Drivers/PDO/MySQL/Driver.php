@@ -44,10 +44,10 @@ class Driver extends Drivers\PDO\Driver
 	{
 		$connection = parent::connect();
 		if ($this->charset) { // the charset in DSN selects a different collation and the server may ignore it
-			$connection->query('SET NAMES ' . $connection->quote($this->charset));
+			$connection->execute('SET NAMES ' . $connection->quote($this->charset));
 		}
 		if ($this->sqlmode !== null) {
-			$connection->query('SET sql_mode=' . $connection->quote($this->sqlmode));
+			$connection->execute('SET sql_mode=' . $connection->quote($this->sqlmode));
 		}
 
 		$pdo = $connection->getNativeConnection();

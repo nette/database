@@ -84,7 +84,7 @@ test('scale of numeric columns', function () use ($connection) {
 		array_column($connection->getDatabaseEngine()->getColumns('scales'), 'scale', 'name'),
 	);
 
-	if (version_compare($connection->getPdo()->getAttribute(PDO::ATTR_SERVER_VERSION), '15', '>=')) {
+	if (version_compare($connection->getConnection()->getNativeConnection()->getAttribute(PDO::ATTR_SERVER_VERSION), '15', '>=')) {
 		$connection->query('CREATE TEMPORARY TABLE negative_scales (a NUMERIC(6,-2), b NUMERIC(3,5))');
 		Assert::same(
 			['a' => -2, 'b' => 5],

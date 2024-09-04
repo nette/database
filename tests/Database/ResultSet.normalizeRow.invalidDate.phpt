@@ -9,8 +9,12 @@ use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
+$options = str_starts_with(Tester\Environment::loadData()['dsn'], 'mysql:')
+	? ['sqlmode' => 'NO_ENGINE_SUBSTITUTION'] // not strict
+	: [];
+
 foreach ([false, true] as $newDateTime) {
-	$connection = connectToDB(['newDateTime' => $newDateTime, 'sqlmode' => ''])->getConnection();
+	$connection = connectToDB(['newDateTime' => $newDateTime] + $options)->getConnection();
 	$connection->query('DROP TABLE IF EXISTS date_test');
 	$type = ['mysql' => 'DATE', 'sqlsrv' => 'DATETIME2'][$driverName] ?? 'TIMESTAMP';
 	$connection->query("CREATE TABLE date_test (id INT, d $type)");

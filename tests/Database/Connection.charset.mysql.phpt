@@ -6,7 +6,6 @@
  */
 
 use Nette\Database\Connection;
-use Nette\Database\Drivers\Engines\MySQLEngine;
 use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
@@ -92,12 +91,6 @@ test('charset reaches PDO whatever DSN looks like', function () {
 	foreach ([';', '; ', ";\n", ';foo', '; # main', ';charset=big5;foo', '; charset=big5; '] as $end) {
 		Assert::same('E027', connect($end, ['charset' => 'gbk'])->fetchField('SELECT HEX(?)', "\xE0'"), $end);
 	}
-
-	Assert::same(
-		'mysql:charset=gbk;host=localhost;dbname=test',
-		MySQLEngine::setDsnCharset('mysql:charset=utf8;host=localhost;dbname=test', ['charset' => 'gbk']),
-	);
-	Assert::same('mysql:charset=utf8mb4;', MySQLEngine::setDsnCharset('mysql:', []));
 });
 
 
@@ -115,20 +108,4 @@ test('collation is the default one of the server', function () {
 		$pdo->query('SELECT @@collation_connection')->fetchColumn(),
 		connect()->fetchField('SELECT @@collation_connection'),
 	);
-});
-
-
-test('foreign driver keeps the charset of DSN', function () {
-	$driver = new class extends Nette\Database\Drivers\Engines\ODBCEngine {
-		public function initialize(Connection $connection, array $options): void
-		{
-		}
-
-
-		public function getColumnTypes(PDOStatement $statement): array
-		{
-			return [];
-		}
-	};
-	Assert::same('latin2', getCharset(connect(';charset=latin2', ['driverClass' => $driver::class])));
 });

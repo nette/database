@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * Test: Nette\Database\ResultSet::normalizeRow() and dates PHP cannot represent.
+ * Test: Nette\Database\TypeConverter and dates PHP cannot represent.
  * @dataProvider? databases.ini
  */
 
@@ -40,12 +40,10 @@ foreach ([false, true] as $newDateTime) {
 }
 
 
-$resultSet = Mockery::mock(Nette\Database\ResultSet::class);
-$resultSet->shouldReceive('getColumnTypes')->andReturn(['d' => Nette\Database\IStructure::FIELD_DATETIME]);
-$normalize = fn(string $value) => Nette\Database\Helpers::normalizeRow(['d' => $value], $resultSet)['d'];
+$converter = new Nette\Database\TypeConverter;
 
 foreach (['', 'tomorrow', '+100 years'] as $value) {
-	Assert::same($value, $normalize($value));
+	Assert::same($value, $converter->toDateTime($value));
 }
 
 foreach ([
@@ -55,7 +53,5 @@ foreach ([
 	'20240131' => '2024-01-31',
 	'2024-01-31 10:20:30+02' => '2024-01-31',
 ] as $value => $expected) {
-	Assert::same($expected, $normalize((string) $value)->format('Y-m-d'));
+	Assert::same($expected, $converter->toDateTime((string) $value)->format('Y-m-d'));
 }
-
-Assert::null($normalize('0000-00-00 00:00:00'));

@@ -8,7 +8,7 @@
 namespace Nette\Database\Drivers\Engines;
 
 use Nette;
-use Nette\Database\Drivers\Engine;
+use Nette\Database\Drivers\{Connection, Engine};
 use function in_array;
 
 
@@ -21,7 +21,7 @@ class SQLiteEngine implements Engine
 
 
 	public function __construct(
-		private readonly Nette\Database\Connection $connection,
+		private readonly Connection $connection,
 	) {
 	}
 
@@ -136,7 +136,7 @@ class SQLiteEngine implements Engine
 	public function getColumns(string $table): array
 	{
 		$columns = [];
-		$pragma = version_compare($this->connection->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION), '3.26', '>=')
+		$pragma = version_compare($this->connection->getNativeConnection()->getAttribute(\PDO::ATTR_SERVER_VERSION), '3.26', '>=')
 			? 'table_xinfo' // lists generated columns too
 			: 'table_info';
 		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table)->fetchAll();
@@ -163,7 +163,7 @@ class SQLiteEngine implements Engine
 				'autoIncrement' => $rowid && $row['pk'] > 0,
 				'primary' => $row['pk'] > 0,
 				'comment' => null,
-				'vendor' => (array) $row,
+				'vendor' => $row,
 			];
 		}
 

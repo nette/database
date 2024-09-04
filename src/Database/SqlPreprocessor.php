@@ -50,6 +50,7 @@ class SqlPreprocessor
 		'WITH' => 1,
 	];
 
+	private readonly Drivers\Connection $connection;
 	private readonly Drivers\Engine $engine;
 
 	/** @var list<mixed> */
@@ -65,9 +66,9 @@ class SqlPreprocessor
 	private bool $afterBetween;
 
 
-	public function __construct(
-		private readonly Connection $connection,
-	) {
+	public function __construct(Connection $connection)
+	{
+		$this->connection = $connection->getConnection();
 		$this->engine = $connection->getDatabaseEngine();
 	}
 

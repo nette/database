@@ -40,7 +40,7 @@ class Driver extends Drivers\PDO\Driver
 	}
 
 
-	public function connect()
+	public function connect(): Drivers\PDO\Connection
 	{
 		$connection = parent::connect();
 		if ($this->charset) { // the charset in DSN selects a different collation and the server may ignore it
@@ -50,19 +50,20 @@ class Driver extends Drivers\PDO\Driver
 			$connection->query('SET sql_mode=' . $connection->quote($this->sqlmode));
 		}
 
-		if ($connection->quote("'") === "''''") { // PDO always takes a backslash for an escape when looking for placeholders
+		$pdo = $connection->getNativeConnection();
+		if ($pdo->quote("'") === "''''") { // PDO always takes a backslash for an escape when looking for placeholders
 			throw new Nette\NotSupportedException("PDO does not work safely in SQL mode NO_BACKSLASH_ESCAPES, set a different one by option 'sqlmode'.");
 		}
 
 		// \x81\ is a single character here, yet PDO puts such a backslash before an apostrophe (CVE-2026-151070)
-		if ($connection->quote("\x81\\") === "'\x81\\'" && $connection->quote("\x81'") === "'\x81\\''") {
+		if ($pdo->quote("\x81\\") === "'\x81\\'" && $pdo->quote("\x81'") === "'\x81\\''") {
 			throw new Nette\NotSupportedException('PHP ' . PHP_VERSION . ' does not escape strings safely in charset gb18030, update it or use utf8mb4.');
 		}
 		return $connection;
 	}
 
 
-	public function createEngine($connection): MySQLEngine
+	public function createEngine(Drivers\Connection $connection): MySQLEngine
 	{
 		$engine = new MySQLEngine($connection);
 		$engine->convertBoolean = $this->convertBoolean ?? $engine->convertBoolean;

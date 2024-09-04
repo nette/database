@@ -29,10 +29,9 @@ test('omitted columns are those of the primary key in its order', function () us
 	);
 	sort($keys);
 	Assert::same([
-		['explicit_id', 'simple', 'id'],
-		['simple_id', 'simple', 'id'],
-		['x', 'composite', 'a'],
-		['y', 'composite', 'b'],
+		[['explicit_id'], 'simple', ['id']],
+		[['simple_id'], 'simple', ['id']],
+		[['y', 'x'], 'composite', ['b', 'a']],
 	], $keys);
 });
 

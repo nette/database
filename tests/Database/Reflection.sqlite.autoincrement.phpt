@@ -16,7 +16,7 @@ $driver = $connection->getDriver();
 test('a column whose name is a substring of the autoincrement column is not flagged', function () use ($connection, $driver) {
 	$connection->query('CREATE TABLE ai_test (id INTEGER, paid INTEGER PRIMARY KEY AUTOINCREMENT)');
 
-	$autoincrement = array_column($driver->getColumns('ai_test'), 'autoincrement', 'name');
+	$autoincrement = array_column($driver->getColumns('ai_test'), 'autoIncrement', 'name');
 	Assert::false($autoincrement['id']);
 	Assert::true($autoincrement['paid']);
 });
@@ -25,7 +25,7 @@ test('a column whose name is a substring of the autoincrement column is not flag
 test('a column name with regex meta-characters does not break the detection', function () use ($connection, $driver) {
 	$connection->query('CREATE TABLE ai_test2 ("price(usd)" TEXT, id INTEGER PRIMARY KEY AUTOINCREMENT)');
 
-	$autoincrement = array_column($driver->getColumns('ai_test2'), 'autoincrement', 'name');
+	$autoincrement = array_column($driver->getColumns('ai_test2'), 'autoIncrement', 'name');
 	Assert::false($autoincrement['price(usd)']);
 	Assert::true($autoincrement['id']);
 });
@@ -34,7 +34,7 @@ test('a column name with regex meta-characters does not break the detection', fu
 test('INTEGER PRIMARY KEY without AUTOINCREMENT is an alias of rowid', function () use ($connection, $driver) {
 	$connection->query('CREATE TABLE ai_rowid (id integer PRIMARY KEY, name TEXT)');
 
-	$autoincrement = array_column($driver->getColumns('ai_rowid'), 'autoincrement', 'name');
+	$autoincrement = array_column($driver->getColumns('ai_rowid'), 'autoIncrement', 'name');
 	Assert::true($autoincrement['id']);
 	Assert::false($autoincrement['name']);
 });
@@ -46,10 +46,10 @@ test('primary keys that are no alias of rowid are not flagged', function () use 
 	$connection->query('CREATE TABLE ai_composite (a INTEGER, b INTEGER, PRIMARY KEY (a, b))');
 	$connection->query('CREATE TABLE ai_desc (id INTEGER PRIMARY KEY DESC)');
 
-	Assert::false($driver->getColumns('ai_int')[0]['autoincrement']);
-	Assert::false($driver->getColumns('ai_desc')[0]['autoincrement']);
-	Assert::false($driver->getColumns('ai_without')[0]['autoincrement']);
-	Assert::same([false, false], array_column($driver->getColumns('ai_composite'), 'autoincrement'));
+	Assert::false($driver->getColumns('ai_int')[0]['autoIncrement']);
+	Assert::false($driver->getColumns('ai_desc')[0]['autoIncrement']);
+	Assert::false($driver->getColumns('ai_without')[0]['autoIncrement']);
+	Assert::same([false, false], array_column($driver->getColumns('ai_composite'), 'autoIncrement'));
 });
 
 

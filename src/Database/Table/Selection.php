@@ -900,7 +900,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 			->select('*')
 			->wherePrimary($primaryKey);
 
-		$types = array_column($this->explorer->getStructure()->getColumns($this->name), 'nativetype', 'name');
+		$types = array_column($this->explorer->getStructure()->getColumns($this->name), 'nativeType', 'name');
 		$isInteger = fn($value, $column) => (is_int($value) || (is_string($value) && (string) (int) $value === $value))
 			&& Nette\Database\Helpers::detectType($types[$column] ?? '') === Nette\Database\IStructure::FIELD_INTEGER;
 

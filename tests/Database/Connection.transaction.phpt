@@ -46,6 +46,31 @@ test('commits transaction successfully', function () use ($connection) {
 });
 
 
+test('failed commit() does not keep the next transaction from starting', function () use ($connection) {
+	$base = $connection->fetchField('SELECT COUNT(*) FROM author');
+
+	$connection->beginTransaction();
+	try {
+		$connection->query('ROLLBACK'); // ends the server-side transaction behind the wrapper's back
+	} catch (Nette\Database\DriverException) {
+		// some drivers (sqlsrv) complain right away, the transaction is gone either way
+	}
+	Assert::exception(
+		fn() => $connection->commit(),
+		Nette\Database\DriverException::class,
+	);
+
+	$connection->beginTransaction();
+	$connection->query('INSERT INTO author', [
+		'name' => 'A',
+		'web' => '',
+	]);
+	$connection->rollBack();
+
+	Assert::same($base, $connection->fetchField('SELECT COUNT(*) FROM author'));
+});
+
+
 test('nested transaction() call fail', function () use ($connection) {
 	$base = (int) $connection->query('SELECT COUNT(*) AS cnt FROM author')->fetchField();
 

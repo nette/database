@@ -248,11 +248,13 @@ class Explorer
 	 */
 	public function beginTransaction(): void
 	{
-		if ($this->transactionDepth !== 0) {
-			throw new \LogicException(__METHOD__ . '() call is forbidden inside a transaction() callback');
+		if ($this->transactionDepth === 0) {
+			$this->logOperation($this->getConnection()->beginTransaction(...), new SqlLiteral('BEGIN TRANSACTION'));
+		} else {
+			$this->createSavepoint($this->transactionDepth - 1);
 		}
 
-		$this->logOperation($this->getConnection()->beginTransaction(...), new SqlLiteral('BEGIN TRANSACTION'));
+		$this->transactionDepth++;
 	}
 
 
@@ -262,11 +264,15 @@ class Explorer
 	 */
 	public function commit(): void
 	{
-		if ($this->transactionDepth !== 0) {
-			throw new \LogicException(__METHOD__ . '() call is forbidden inside a transaction() callback');
-		}
+		if ($this->transactionDepth === 0) {
+			throw new \LogicException('No active transaction to commit.');
 
-		$this->logOperation($this->getConnection()->commit(...), new SqlLiteral('COMMIT'));
+		} elseif (--$this->transactionDepth === 0) {
+			$this->logOperation($this->getConnection()->commit(...), new SqlLiteral('COMMIT'));
+
+		} else {
+			$this->releaseSavepoint($this->transactionDepth);
+		}
 	}
 
 
@@ -277,11 +283,15 @@ class Explorer
 	 */
 	public function rollBack(): void
 	{
-		if ($this->transactionDepth !== 0) {
-			throw new \LogicException(__METHOD__ . '() call is forbidden inside a transaction() callback');
-		}
+		if ($this->transactionDepth === 0) {
+			throw new \LogicException('No active transaction to roll back.');
 
-		$this->logOperation($this->getConnection()->rollBack(...), new SqlLiteral('ROLLBACK'));
+		} elseif (--$this->transactionDepth === 0) {
+			$this->logOperation($this->getConnection()->rollBack(...), new SqlLiteral('ROLLBACK'));
+
+		} else {
+			$this->rollbackToSavepoint($this->transactionDepth);
+		}
 	}
 
 
@@ -290,7 +300,7 @@ class Explorer
 	 */
 	public function isInTransaction(): bool
 	{
-		return $this->transactionDepth > 0 || ($this->connection?->getNativeConnection()->inTransaction() ?? false);
+		return $this->connection && $this->transactionDepth > 0;
 	}
 
 
@@ -308,30 +318,19 @@ class Explorer
 			throw new Nette\InvalidArgumentException('Number of attempts must be at least 1.');
 		}
 
+		$depth = $this->transactionDepth;
 		for ($attempt = 1;; $attempt++) {
-			$phase = 'begin';
+			$begun = false;
 			try {
-				if ($this->transactionDepth === 0) {
-					$this->beginTransaction();
-				}
-
-				$this->transactionDepth++;
-				$phase = 'body';
+				$this->beginTransaction();
+				$begun = true;
 				$res = $callback($this);
-				$this->transactionDepth--;
-				$phase = 'commit';
-				if ($this->transactionDepth === 0) {
-					$this->commit();
-				}
-
+				$this->commit();
 				return $res;
 
 			} catch (\Throwable $e) {
-				if ($phase === 'body') {
-					$this->transactionDepth--;
-				}
-
-				if ($this->transactionDepth === 0 && $phase !== 'begin') {
+				if ($begun) {
+					$this->transactionDepth = $depth + 1; // a failed COMMIT is rolled back too
 					try {
 						$this->rollBack();
 					} catch (\Throwable) {
@@ -340,7 +339,7 @@ class Explorer
 					}
 				}
 
-				if ($this->transactionDepth === 0
+				if ($depth === 0
 					&& $attempt < $attempts
 					&& $e instanceof RetryableException
 				) {
@@ -351,6 +350,18 @@ class Explorer
 				throw $e;
 			}
 		}
+	}
+
+
+	public function createSavepoint(int $level): void
+	{
+		$this->query('SAVEPOINT LEVEL' . $level); // TODO: to driver, logOperation
+	}
+
+
+	public function releaseSavepoint(int $level): void
+	{
+		$this->query('RELEASE SAVEPOINT LEVEL' . $level);
 	}
 
 

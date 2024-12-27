@@ -23,6 +23,9 @@ Assert::same(['type' => 'VARCHAR', 'size' => 255, 'scale' => null, 'parameters' 
 $result = Helpers::parseColumnType('DECIMAL(10,2)');
 Assert::same(['type' => 'DECIMAL', 'size' => 10, 'scale' => 2, 'parameters' => null], $result);
 
+$result = Helpers::parseColumnType('DECIMAL(10, 2)');
+Assert::same(['type' => 'DECIMAL', 'size' => 10, 'scale' => 2, 'parameters' => null], $result);
+
 // Test type with additional parameters
 $result = Helpers::parseColumnType("ENUM('value1','value2')");
 Assert::same(['type' => 'ENUM', 'size' => null, 'scale' => null, 'parameters' => "'value1','value2'"], $result);

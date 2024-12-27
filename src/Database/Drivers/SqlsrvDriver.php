@@ -157,6 +157,10 @@ class SqlsrvDriver implements Nette\Database\Driver
 					WHEN c.max_length <> -1 THEN c.max_length
 					ELSE NULL
 				END AS size,
+				CASE
+					WHEN TYPE_NAME(c.system_type_id) IN ('decimal', 'numeric', 'money', 'smallmoney') THEN c.scale
+					ELSE NULL
+				END AS scale,
 				c.is_nullable AS nullable,
 				OBJECT_DEFINITION(c.default_object_id) AS [default],
 				c.is_identity AS autoincrement,
@@ -186,6 +190,7 @@ class SqlsrvDriver implements Nette\Database\Driver
 				'table' => (string) $row['table'],
 				'nativetype' => (string) $row['nativetype'],
 				'size' => $row['size'] !== null ? (int) $row['size'] : null,
+				'scale' => $row['scale'] !== null ? (int) $row['scale'] : null,
 				'nullable' => (bool) $row['nullable'],
 				'default' => $row['default'],
 				'autoincrement' => (bool) $row['autoincrement'],

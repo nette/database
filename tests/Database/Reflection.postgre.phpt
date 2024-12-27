@@ -74,3 +74,21 @@ test('Tables in schema', function () use ($connection) {
 	$connection->query('SET search_path TO one, two');
 	Assert::same(['one_slave_fk', 'one_two_fk'], names($driver->getForeignKeys('slave')));
 });
+
+
+test('scale of numeric columns', function () use ($connection) {
+	$connection->query('CREATE TEMPORARY TABLE scales (a NUMERIC(8,2), b NUMERIC(5), c NUMERIC, d INTEGER)');
+
+	Assert::same(
+		['a' => 2, 'b' => 0, 'c' => null, 'd' => null],
+		array_column($connection->getDriver()->getColumns('scales'), 'scale', 'name'),
+	);
+
+	if (version_compare($connection->getPdo()->getAttribute(PDO::ATTR_SERVER_VERSION), '15', '>=')) {
+		$connection->query('CREATE TEMPORARY TABLE negative_scales (a NUMERIC(6,-2), b NUMERIC(3,5))');
+		Assert::same(
+			['a' => -2, 'b' => 5],
+			array_column($connection->getDriver()->getColumns('negative_scales'), 'scale', 'name'),
+		);
+	}
+});

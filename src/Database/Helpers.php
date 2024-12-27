@@ -470,7 +470,7 @@ class Helpers
 	 */
 	public static function parseColumnType(string $type): array
 	{
-		preg_match('/^([^(]+)(?:\((?:(\d+)(?:,(\d+))?|([^)]+))\))?/', $type, $m, PREG_UNMATCHED_AS_NULL);
+		preg_match('/^([^(]+)(?:\((?:(\d+)(?:,\s*(\d+))?|([^)]+))\))?/', $type, $m, PREG_UNMATCHED_AS_NULL);
 		return [
 			'type' => $m[1] ?? null,
 			'size' => isset($m[2]) ? (int) $m[2] : null,

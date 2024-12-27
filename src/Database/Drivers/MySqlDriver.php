@@ -15,7 +15,7 @@ use const PHP_VERSION;
 /**
  * Supplemental MySQL database driver.
  */
-class MySqlDriver implements Nette\Database\Driver
+class MySqlDriver implements Engine
 {
 	private const DefaultCharset = 'utf8mb4';
 

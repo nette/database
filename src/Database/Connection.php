@@ -28,7 +28,7 @@ class Connection
 
 	/** @var array<callable(static, int, RetryableException): void>  Occurs before a transaction() retry */
 	public array $onRetry = [];
-	private Driver $driver;
+	private Drivers\Engine $engine;
 	private SqlPreprocessor $preprocessor;
 	private ?PDO $pdo = null;
 
@@ -83,15 +83,15 @@ class Connection
 				? "Driver class '$class' not found, specify it using the 'driverClass' option."
 				: "Driver class '$class' not found.");
 		}
-		$driver = new $class;
-		if (!$driver instanceof Driver) {
-			throw new Nette\InvalidStateException("Driver class '$class' does not implement " . Driver::class . '.');
+		$this->engine = new $class;
+		if (!$this->engine instanceof Drivers\Engine) {
+			throw new Nette\InvalidStateException("Driver class '$class' does not implement " . Drivers\Engine::class . '.');
 		}
-		$this->driver = $driver;
 		$this->pdo = $pdo;
+
 		$this->preprocessor = new SqlPreprocessor($this);
 		try {
-			$this->driver->initialize($this, $this->options);
+			$this->engine->initialize($this, $this->options);
 		} catch (\Throwable $e) {
 			$this->pdo = null; // the next query must not run on a connection that is only half set up
 			throw $e;
@@ -133,24 +133,24 @@ class Connection
 	}
 
 
-	public function getDriver(): Driver
+	#[\Deprecated('use getDatabaseEngine()')]
+	public function getSupplementalDriver(): Drivers\Engine
 	{
 		$this->connect();
-		return $this->driver;
+		return $this->engine;
 	}
 
 
-	#[\Deprecated('use getDriver()')]
-	public function getSupplementalDriver(): Driver
+	public function getDatabaseEngine(): Drivers\Engine
 	{
 		$this->connect();
-		return $this->driver;
+		return $this->engine;
 	}
 
 
 	public function getReflection(): Reflection
 	{
-		return new Reflection($this->getDriver());
+		return new Reflection($this->getDatabaseEngine());
 	}
 
 
@@ -175,7 +175,7 @@ class Connection
 			$res = $pdo->lastInsertId($sequence);
 			return $res === false ? '0' : $res;
 		} catch (PDOException $e) {
-			throw $this->driver->convertException($e);
+			throw $this->engine->convertException($e);
 		}
 	}
 
@@ -197,7 +197,7 @@ class Connection
 				: $res;
 
 		} catch (PDOException $e) {
-			throw $this->driver->convertException($e);
+			throw $this->engine->convertException($e);
 		}
 	}
 

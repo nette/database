@@ -113,7 +113,7 @@ class Result implements \Iterator
 			return [];
 		}
 
-		$this->types ??= $this->connection->getDriver()->getColumnTypes($this->pdoStatement);
+		$this->types ??= $this->connection->getDatabaseEngine()->getColumnTypes($this->pdoStatement);
 		return $this->types;
 	}
 
@@ -304,7 +304,7 @@ class Result implements \Iterator
 
 	private function convertException(\PDOException $e): DriverException
 	{
-		$e = $this->connection->getDriver()->convertException($e);
+		$e = $this->connection->getDatabaseEngine()->convertException($e);
 		$e->queryString = $this->queryString;
 		$e->params = $this->params;
 		return $e;

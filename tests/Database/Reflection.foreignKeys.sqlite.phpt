@@ -25,7 +25,7 @@ $connection->query('CREATE TABLE child (
 test('omitted columns are those of the primary key in its order', function () use ($connection) {
 	$keys = array_map(
 		fn($key) => [$key['local'], $key['table'], $key['foreign']],
-		$connection->getDriver()->getForeignKeys('child'),
+		$connection->getDatabaseEngine()->getForeignKeys('child'),
 	);
 	sort($keys);
 	Assert::same([

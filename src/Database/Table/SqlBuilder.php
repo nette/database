@@ -8,7 +8,8 @@
 namespace Nette\Database\Table;
 
 use Nette;
-use Nette\Database\{Conventions, Driver, EntityMapping, Explorer, IStructure, SqlLiteral};
+use Nette\Database\{Conventions, EntityMapping, Explorer, IStructure, SqlLiteral};
+use Nette\Database\Drivers\Engine;
 use function count, is_array, strlen;
 
 
@@ -61,7 +62,7 @@ class SqlBuilder
 
 	/** distinguishes WHERE vs JOIN conditions in the dedup hash; a subclass calling addCondition() directly gets the WHERE scope */
 	private string $conditionScope = '';
-	private readonly Driver $driver;
+	private readonly Engine $engine;
 	private readonly IStructure $structure;
 	private readonly ?EntityMapping $entityMapping;
 
@@ -76,12 +77,12 @@ class SqlBuilder
 		protected readonly string $tableName,
 		Explorer $explorer,
 	) {
-		$this->driver = $explorer->getConnection()->getDriver();
+		$this->engine = $explorer->getConnection()->getDatabaseEngine();
 		$this->conventions = $explorer->getConventions();
 		$this->structure = $explorer->getStructure();
 		$this->entityMapping = $explorer->getEntityMapping();
 		$tableNameParts = explode('.', $tableName);
-		$this->delimitedTable = implode('.', array_map($this->driver->delimite(...), $tableNameParts));
+		$this->delimitedTable = implode('.', array_map($this->engine->delimite(...), $tableNameParts));
 		$this->checkUniqueTableName(end($tableNameParts), $tableName);
 	}
 
@@ -108,7 +109,7 @@ class SqlBuilder
 		}
 
 		if ($this->limit !== null || $this->offset) {
-			$this->driver->applyLimit($query, $this->limit, $this->offset);
+			$this->engine->applyLimit($query, $this->limit, $this->offset);
 		}
 
 		return $query;
@@ -121,7 +122,7 @@ class SqlBuilder
 		$query = "DELETE FROM {$this->delimitedTable}" . $this->tryDelimite($this->buildConditions());
 		if ($this->limit !== null || $this->offset) { // the order does not matter without a limit
 			$query .= $this->order ? $this->tryDelimite(' ORDER BY ' . implode(', ', $this->order)) : '';
-			$this->driver->applyLimit($query, $this->limit, $this->offset);
+			$this->engine->applyLimit($query, $this->limit, $this->offset);
 		}
 
 		return $query;
@@ -228,7 +229,7 @@ class SqlBuilder
 		$queryJoins = $this->buildQueryJoins($joins, $finalJoinConditions);
 		$query = "{$querySelect} FROM {$this->delimitedTable}{$queryJoins}{$queryCondition}{$queryEnd}";
 
-		$this->driver->applyLimit($query, $this->limit, $this->offset);
+		$this->engine->applyLimit($query, $this->limit, $this->offset);
 
 		return $this->tryDelimite($query);
 	}
@@ -239,7 +240,7 @@ class SqlBuilder
 	 */
 	private function isRestrictedToGroupColumns(): bool
 	{
-		return (bool) $this->group && !$this->driver->isSupported(Driver::SupportSelectUngroupedColumns);
+		return (bool) $this->group && !$this->engine->isSupported(Engine::SupportSelectUngroupedColumns);
 	}
 
 
@@ -819,7 +820,7 @@ class SqlBuilder
 		$parentAlias = preg_replace('#^(.*\.)?(.*)$#', '$2', $this->tableName);
 
 		// join schema keyMatch and table keyMatch to schema.table keyMatch
-		if ($this->driver->isSupported(Driver::SupportSchema) && count($keyMatches) > 1) {
+		if ($this->engine->isSupported(Engine::SupportSchema) && count($keyMatches) > 1) {
 			$tables = $this->getCachedTableList();
 			if (
 				!isset($tables[$keyMatches[0]['key']])
@@ -993,7 +994,7 @@ class SqlBuilder
 				'#' . self::SkipQuoted . '(?<=[^\w`"\[?:]|^)[a-z_][a-z0-9_]*(?=[^\w`"(\]]|$)#Di',
 				fn(array $m): string => strtoupper($m[0]) === $m[0]
 					? $m[0]
-					: $this->driver->delimite($m[0]),
+					: $this->engine->delimite($m[0]),
 				$s,
 			);
 		}
@@ -1008,7 +1009,7 @@ class SqlBuilder
 						if ($i === $last) {
 							$part = $this->entityMapping->getColumnName($part);
 						}
-						$part = $this->driver->delimite($part);
+						$part = $this->engine->delimite($part);
 					}
 				}
 				return implode('.', $parts);
@@ -1032,7 +1033,7 @@ class SqlBuilder
 		array &$conditionsParameters,
 	): bool
 	{
-		if ($this->driver->isSupported(Driver::SupportMultiColumnAsOrCondition)) {
+		if ($this->engine->isSupported(Engine::SupportMultiColumnAsOrCondition)) {
 			$conditionFragment = '(' . implode(' = ? AND ', $columns) . ' = ?) OR ';
 			$condition = substr(str_repeat($conditionFragment, count($parameters)), 0, -4);
 			return $this->addCondition($condition, [Nette\Utils\Arrays::flatten($parameters)], $conditions, $conditionsParameters);

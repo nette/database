@@ -45,8 +45,8 @@ class Result implements \Iterator
 			} else {
 				$this->result = $connection->getConnection()->query($queryString, $params);
 			}
-		} catch (\PDOException $e) {
-			throw $this->convertException($e);
+		} catch (DriverException $e) {
+			throw $connection->convertException($e);
 		}
 
 		$this->time = microtime(as_float: true) - $time;
@@ -166,8 +166,9 @@ class Result implements \Iterator
 
 		try {
 			$data = $this->result?->fetch();
-		} catch (\PDOException $e) { // the database computes some rows only when they are read
-			throw $this->convertException($e);
+		} catch (DriverException $e) { // the database computes some rows only when they are read
+			$query = new SqlLiteral($this->queryString, $this->params);
+			throw $this->connection->convertException(new DriverException($e->getMessage(), $e->getSqlState(), $e->getDriverCode() ?? 0, $query, $e));
 		}
 
 		if ($data === null) {
@@ -276,15 +277,6 @@ class Result implements \Iterator
 			$res[$meta['name']] = $meta;
 		}
 		return $res;
-	}
-
-
-	private function convertException(\PDOException $e): DriverException
-	{
-		$e = $this->connection->getDatabaseEngine()->convertException($e);
-		$e->queryString = $this->queryString;
-		$e->params = $this->params;
-		return $e;
 	}
 }
 

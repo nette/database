@@ -12,9 +12,7 @@ require __DIR__ . '/../bootstrap.php';
 
 function makeDeadlock(): DeadlockException
 {
-	$pdo = new PDOException('Deadlock found when trying to get lock');
-	$pdo->errorInfo = ['40001', 1213, 'Deadlock found'];
-	return DeadlockException::from($pdo);
+	return new DeadlockException('Deadlock found when trying to get lock', '40001', 1213);
 }
 
 
@@ -61,9 +59,7 @@ test('does not retry ConnectionLostException, the commit outcome is unknown', fu
 		function () use ($connection, &$attempts) {
 			$connection->transaction(function () use (&$attempts) {
 				$attempts++;
-				$pdo = new PDOException('MySQL server has gone away');
-				$pdo->errorInfo = ['HY000', 2006, 'MySQL server has gone away'];
-				throw ConnectionLostException::from($pdo);
+				throw new ConnectionLostException('MySQL server has gone away', 'HY000', 2006);
 			}, attempts: 5);
 		},
 		ConnectionLostException::class,

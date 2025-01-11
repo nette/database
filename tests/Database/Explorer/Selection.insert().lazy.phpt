@@ -268,8 +268,8 @@ test('lazy row that no longer exists reports it on every access', function () us
 
 
 test('lazy row of a class with its own constructor', function () use ($connection) {
-	$storage = new Nette\Caching\Storages\MemoryStorage;
-	$structure = new Nette\Database\Structure($connection, $storage);
+	$storage = new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage);
+	$structure = new Nette\Database\Structure($connection->getDatabaseEngine(), $storage);
 	$conventions = new Nette\Database\Conventions\DiscoveredConventions($structure);
 	$explorer = new class ($connection, $structure, $conventions, $storage) extends Nette\Database\Explorer {
 		public function createActiveRow(array $data, Nette\Database\Table\Selection $selection): Nette\Database\Table\ActiveRow

@@ -19,18 +19,15 @@ class Structure implements IStructure
 	/** @var array<callable(self): void>  Occurs after the structure is rebuilt, before it is cached; a failure prevents caching */
 	public array $onRebuild = [];
 
-	protected readonly Nette\Caching\Cache $cache;
-
 	/** @var array{tables: list<array{name: string, fullName?: string, view: bool}>, columns: array<string, list<array<string, mixed>>>, primary: array<string, string|list<string>|null>, aliases: array<string, string>, hasMany: array<string, array<string, list<string>>>, belongsTo: array<string, array<string, string>>} */
 	protected array $structure;
 	protected bool $isRebuilt = false;
 
 
 	public function __construct(
-		protected readonly Connection $connection,
-		Nette\Caching\Storage $cacheStorage,
+		protected readonly Drivers\Engine $engine,
+		protected readonly Nette\Caching\Cache $cache,
 	) {
-		$this->cache = new Nette\Caching\Cache($cacheStorage, 'Nette.Database.Structure.' . hash('xxh128', $connection->getDsn()));
 	}
 
 
@@ -103,7 +100,7 @@ class Structure implements IStructure
 		$this->needStructure();
 		$table = $this->resolveFQTableName($table);
 
-		if (!$this->connection->getDatabaseEngine()->isSupported(Drivers\Engine::SupportSequence)) {
+		if (!$this->engine->isSupported(Drivers\Engine::SupportSequence)) {
 			return null;
 		}
 
@@ -197,10 +194,8 @@ class Structure implements IStructure
 	 */
 	protected function loadStructure(): array
 	{
-		$engine = $this->connection->getDatabaseEngine();
-
 		$structure = ['tables' => [], 'columns' => [], 'primary' => [], 'aliases' => [], 'hasMany' => [], 'belongsTo' => []];
-		$structure['tables'] = $engine->getTables();
+		$structure['tables'] = $this->engine->getTables();
 
 		foreach ($structure['tables'] as $tablePair) {
 			if (isset($tablePair['fullName'])) {
@@ -210,7 +205,7 @@ class Structure implements IStructure
 				$table = $tablePair['name'];
 			}
 
-			$structure['columns'][strtolower($table)] = $columns = $engine->getColumns($table);
+			$structure['columns'][strtolower($table)] = $columns = $this->engine->getColumns($table);
 
 			if (!$tablePair['view']) {
 				$structure['primary'][strtolower($table)] = $this->analyzePrimaryKey($columns);
@@ -258,7 +253,7 @@ class Structure implements IStructure
 	{
 		$lowerTable = strtolower($table);
 
-		$foreignKeys = $this->connection->getDatabaseEngine()->getForeignKeys($table);
+		$foreignKeys = $this->engine->getForeignKeys($table);
 
 		usort($foreignKeys, fn($a, $b): int => count($b['local']) <=> count($a['local']));
 

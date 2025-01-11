@@ -5,6 +5,7 @@
  * Uses a trivial uppercase mapping to make it obvious when translation is applied.
  */
 
+use Nette\Caching\Cache;
 use Nette\Caching\Storages\MemoryStorage;
 use Nette\Database\{Connection, DefaultEntityMapping, EntityMapping, Explorer, Structure};
 use Nette\Database\Conventions\DiscoveredConventions;
@@ -49,8 +50,8 @@ function createExplorer(EntityMapping $mapping): Explorer
 	$connection->query("INSERT INTO user_account (first_name, last_name, email_address) VALUES ('John', 'Doe', 'john@example.com')");
 	$connection->query("INSERT INTO user_account (first_name, last_name, email_address) VALUES ('Jane', 'Smith', 'jane@example.com')");
 
-	$storage = new MemoryStorage;
-	$structure = new Structure($connection, $storage);
+	$storage = new Cache(new MemoryStorage);
+	$structure = new Structure($connection->getDatabaseEngine(), $storage);
 	$conventions = new DiscoveredConventions($structure);
 	return new Explorer($connection, $structure, $conventions, $storage, $mapping);
 }

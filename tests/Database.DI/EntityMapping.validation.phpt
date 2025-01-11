@@ -8,6 +8,7 @@
  * caching so it repeats until fixed; the except map is the escape hatch.
  */
 
+use Nette\Caching\Cache;
 use Nette\Caching\Storages\MemoryStorage;
 use Nette\Database\{Connection, DefaultEntityMapping, Explorer, Structure};
 use Nette\Database\Conventions\DiscoveredConventions;
@@ -22,8 +23,8 @@ function createExplorer(array $schema, bool $camelCase, array $except = []): Exp
 	foreach ($schema as $sql) {
 		$connection->query($sql);
 	}
-	$storage = new MemoryStorage;
-	$structure = new Structure($connection, $storage);
+	$storage = new Cache(new MemoryStorage);
+	$structure = new Structure($connection->getDatabaseEngine(), $storage);
 	return new Explorer(
 		$connection,
 		$structure,
@@ -45,10 +46,10 @@ test('a camelCase column fails loudly when the structure cache is built, even wh
 	$connection = new Connection('sqlite::memory:');
 	$connection->query('CREATE TABLE broken (id INTEGER PRIMARY KEY AUTOINCREMENT, realCamel INT)');
 	$connection->query('CREATE TABLE clean (id INTEGER PRIMARY KEY AUTOINCREMENT, foo_bar INT)');
-	$storage = new MemoryStorage;
+	$storage = new Cache(new MemoryStorage);
 	$mapping = new DefaultEntityMapping(camelCase: true);
 
-	$structure = new Structure($connection, $storage);
+	$structure = new Structure($connection->getDatabaseEngine(), $storage);
 	$explorer = new Explorer($connection, $structure, new DiscoveredConventions($structure), $storage, $mapping);
 	Assert::exception(
 		fn() => $explorer->table('clean'), // validation covers the whole schema
@@ -57,7 +58,7 @@ test('a camelCase column fails loudly when the structure cache is built, even wh
 	);
 
 	// the failure prevents caching: the next request (a fresh Structure over the same storage) repeats the rebuild and fails loudly again
-	$structure2 = new Structure($connection, $storage);
+	$structure2 = new Structure($connection->getDatabaseEngine(), $storage);
 	$explorer2 = new Explorer($connection, $structure2, new DiscoveredConventions($structure2), $storage, $mapping);
 	Assert::exception(
 		fn() => $explorer2->table('clean'),
@@ -199,10 +200,10 @@ test('identity mapping (camelCase off) accepts any schema', function () {
 test('a valid schema is validated only while the cache is cold', function () {
 	$connection = new Connection('sqlite::memory:');
 	$connection->query('CREATE TABLE clean (id INTEGER PRIMARY KEY AUTOINCREMENT, foo_bar INT)');
-	$storage = new MemoryStorage;
+	$storage = new Cache(new MemoryStorage);
 
 	// first "request" builds and caches the structure, validation runs
-	$structure = new Structure($connection, $storage);
+	$structure = new Structure($connection->getDatabaseEngine(), $storage);
 	$explorer = new Explorer(
 		$connection,
 		$structure,
@@ -214,7 +215,7 @@ test('a valid schema is validated only while the cache is cold', function () {
 	Assert::true($structure->isRebuilt());
 
 	// second "request" over the warm cache does not rebuild, so validation does not run
-	$structure2 = new Structure($connection, $storage);
+	$structure2 = new Structure($connection->getDatabaseEngine(), $storage);
 	$explorer2 = new Explorer(
 		$connection,
 		$structure2,

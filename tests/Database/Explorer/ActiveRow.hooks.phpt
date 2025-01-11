@@ -68,8 +68,8 @@ try {
 }
 $connection->query('CREATE TABLE hook_article (id int NOT NULL PRIMARY KEY, state varchar(20), note varchar(50))');
 
-$cacheMemoryStorage = new Nette\Caching\Storages\MemoryStorage;
-$structure = new Nette\Database\Structure($connection, $cacheMemoryStorage);
+$cacheMemoryStorage = new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage);
+$structure = new Nette\Database\Structure($connection->getDatabaseEngine(), $cacheMemoryStorage);
 $conventions = new Nette\Database\Conventions\DiscoveredConventions($structure);
 $explorer = new EntityExplorer($connection, $structure, $conventions, $cacheMemoryStorage);
 

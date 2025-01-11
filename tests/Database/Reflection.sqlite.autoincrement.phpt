@@ -57,8 +57,8 @@ test('insert() into a rowid table returns the inserted row', function () use ($c
 	$connection->query('CREATE TABLE ai_insert (id INTEGER PRIMARY KEY, name TEXT)');
 	$connection->query('CREATE TABLE ai_insert_desc (id INTEGER PRIMARY KEY DESC, name TEXT)');
 	$connection->query("INSERT INTO ai_insert_desc VALUES (2, 'old')");
-	$storage = new Nette\Caching\Storages\MemoryStorage;
-	$structure = new Nette\Database\Structure($connection, $storage);
+	$storage = new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage);
+	$structure = new Nette\Database\Structure($connection->getDatabaseEngine(), $storage);
 	$explorer = new Nette\Database\Explorer(
 		$connection,
 		$structure,

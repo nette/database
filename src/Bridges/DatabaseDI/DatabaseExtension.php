@@ -8,6 +8,7 @@
 namespace Nette\Bridges\DatabaseDI;
 
 use Nette;
+use Nette\DI\Definitions\Statement;
 use Nette\Schema\Expect;
 use Tracy;
 use function array_key_exists, is_array, is_string;
@@ -100,6 +101,9 @@ class DatabaseExtension extends Nette\DI\CompilerExtension
 			}
 		}
 
+		$cacheId = 'Nette.Database.' . hash('xxh128', $name . $config->dsn);
+		$cache = new Statement(Nette\Caching\Cache::class, [1 => $cacheId]);
+
 		$connection = $builder->addDefinition($this->prefix("$name.connection"))
 			->setCreator(
 				Nette\Database\Connection::class,
@@ -109,7 +113,7 @@ class DatabaseExtension extends Nette\DI\CompilerExtension
 
 		$structure = $builder->addDefinition($this->prefix("$name.structure"))
 			->setCreator(Nette\Database\Structure::class)
-			->setArguments([$connection])
+			->setArguments([new Statement([$connection, 'getDatabaseEngine']), $cache])
 			->setAutowired($config->autowired);
 
 		$conventions = $config->conventions
@@ -122,14 +126,14 @@ class DatabaseExtension extends Nette\DI\CompilerExtension
 			: null;
 
 		$entityMapping = $config->mapping?->tables || $config->mapping?->camelCase || $config->mapping?->except
-			? new Nette\DI\Definitions\Statement(
+			? new Statement(
 				Nette\Database\DefaultEntityMapping::class,
 				[$config->mapping->tables, $config->mapping->camelCase, $config->mapping->except],
 			)
 			: null;
 
 		$builder->addDefinition($this->prefix("$name.explorer"))
-			->setCreator(Nette\Database\Explorer::class, [$connection, $structure, $conventions, 'entityMapping' => $entityMapping])
+			->setCreator(Nette\Database\Explorer::class, [$connection, $structure, $conventions, $cache, $entityMapping])
 			->setAutowired($config->autowired);
 
 		$builder->addAlias($this->prefix("$name.context"), $this->prefix("$name.explorer"));

@@ -5,17 +5,18 @@
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
-namespace Nette\Database\Drivers;
+namespace Nette\Database\Drivers\Engines;
 
 use Nette;
+use Nette\Database\Drivers\Engine;
 use function in_array, strlen;
 use const PHP_VERSION;
 
 
 /**
- * Supplemental MySQL database driver.
+ * MySQL-like database platform.
  */
-class MySqlDriver implements Engine
+class MySQLEngine implements Engine
 {
 	private const DefaultCharset = 'utf8mb4';
 

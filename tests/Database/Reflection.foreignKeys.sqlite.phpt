@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * Test: SqliteDriver::getForeignKeys() and omitted columns of the referenced table
+ * Test: SQLiteEngine::getForeignKeys() and omitted columns of the referenced table
  * @dataProvider? databases.ini  sqlite
  */
 

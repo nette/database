@@ -6,7 +6,7 @@
  */
 
 use Nette\Database\Connection;
-use Nette\Database\Drivers\MySqlDriver;
+use Nette\Database\Drivers\Engines\MySQLEngine;
 use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
@@ -95,9 +95,9 @@ test('charset reaches PDO whatever DSN looks like', function () {
 
 	Assert::same(
 		'mysql:charset=gbk;host=localhost;dbname=test',
-		MySqlDriver::setDsnCharset('mysql:charset=utf8;host=localhost;dbname=test', ['charset' => 'gbk']),
+		MySQLEngine::setDsnCharset('mysql:charset=utf8;host=localhost;dbname=test', ['charset' => 'gbk']),
 	);
-	Assert::same('mysql:charset=utf8mb4;', MySqlDriver::setDsnCharset('mysql:', []));
+	Assert::same('mysql:charset=utf8mb4;', MySQLEngine::setDsnCharset('mysql:', []));
 });
 
 
@@ -119,7 +119,7 @@ test('collation is the default one of the server', function () {
 
 
 test('foreign driver keeps the charset of DSN', function () {
-	$driver = new class extends Nette\Database\Drivers\OdbcDriver {
+	$driver = new class extends Nette\Database\Drivers\Engines\ODBCEngine {
 		public function initialize(Connection $connection, array $options): void
 		{
 		}

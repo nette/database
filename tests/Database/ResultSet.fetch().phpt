@@ -37,7 +37,7 @@ test('handles cursor management in stored procedures', function () use ($connect
 	if ($driverName === 'mysql') {
 		$connection->query('CREATE DEFINER = CURRENT_USER PROCEDURE `testProc`(IN param int(10) unsigned) BEGIN SELECT * FROM book WHERE id != param; END;;');
 		$connection->getPdo()
-			->setAttribute(PHP_VERSION_ID < 80500 ? PDO::MYSQL_ATTR_USE_BUFFERED_QUERY : Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, false);
+			->setAttribute(Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, false);
 
 		$res = $connection->query('CALL testProc(1)');
 		foreach ($res as $row) {
@@ -77,7 +77,7 @@ test('returns null for empty result set', function () use ($connection, $driverN
 
 test('error of a later row is reported like an error of the query', function () use ($driverName) {
 	$options = $driverName === 'mysql'
-		? [(PHP_VERSION_ID < 80500 ? PDO::MYSQL_ATTR_USE_BUFFERED_QUERY : Pdo\Mysql::ATTR_USE_BUFFERED_QUERY) => false]
+		? [Pdo\Mysql::ATTR_USE_BUFFERED_QUERY => false]
 		: [];
 	$sql = match ($driverName) {
 		'sqlite' => 'SELECT abs(n) FROM (SELECT ? AS n UNION ALL SELECT -9223372036854775808) AS t',

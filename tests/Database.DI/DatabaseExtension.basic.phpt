@@ -51,6 +51,37 @@ test('', function () {
 });
 
 
+test('Explorer gets the cache storage', function () {
+	$loader = new DI\Config\Loader;
+	$config = $loader->load(Tester\FileMock::create('
+	database:
+		dsn: "sqlite::memory:"
+		debugger: no
+
+	services:
+		cache: Nette\Caching\Storages\MemoryStorage
+	', 'neon'));
+
+	$compiler = new DI\Compiler;
+	$compiler->addExtension('database', new DatabaseExtension);
+	eval($compiler->addConfig($config)->setClassName('Container2')->compile());
+
+	$explorer = (new Container2)->getService('database.default.explorer');
+	$explorer->query('CREATE TABLE book (id INTEGER PRIMARY KEY, title TEXT, body TEXT)');
+	$explorer->query('INSERT INTO book', ['title' => 'Nette', 'body' => '...']);
+
+	$queries = [];
+	for ($i = 0; $i < 2; $i++) {
+		$books = $explorer->table('book');
+		$queries[] = $books->getSql();
+		Assert::same('Nette', $books->fetch()->title);
+		$books->__destruct(); // saves the cache
+	}
+
+	Assert::same(['SELECT * FROM [book]', 'SELECT [id], [title] FROM [book]'], $queries);
+});
+
+
 test('single connection is detected by the dsn key, not by the type of the first value', function () {
 	$loader = new DI\Config\Loader;
 	$config = $loader->load(Tester\FileMock::create('

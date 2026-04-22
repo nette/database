@@ -25,6 +25,47 @@ test('Tracy Bar', function () {
 
 	Assert::matchFile(__DIR__ . '/tab.html', $panel->getTab());
 	Assert::matchFile(__DIR__ . '/panel.html', $panel->getPanel());
+	Assert::matchFile(__DIR__ . '/panel.agent.md', $panel->getAgentInfo());
+});
+
+test('getAgentInfo() leaves SQL and errors unescaped and neither closes the code block', function () {
+	$connection = new Connection('sqlite::memory:');
+	$panel = ConnectionPanel::initialize($connection, addBarPanel: true);
+	$connection->query("SELECT * FROM [sqlite_master] WHERE name <> '_x_'");
+	$connection->query("SELECT 1 /*\n```\n*/");
+	try {
+		$connection->query("SELECT * FROM [_a_\n```\nb]");
+	} catch (Throwable) {
+	}
+
+	Assert::match(<<<'XX'
+		## Database queries
+
+		3 queries, time %a% ms
+
+		```sql
+		-- %a% ms, 0 rows
+		SELECT * FROM [sqlite_master] WHERE name <> '_x_';
+
+		-- %a% ms, 0 rows
+		SELECT 1 /*
+		` ` `
+		*/;
+
+		-- ERROR: SQLSTATE[HY000]: General error: 1 no such table: _a_
+		-- ```
+		-- b
+		SELECT * FROM [_a_
+		` ` `
+		b];
+		```
+		XX, $panel->getAgentInfo());
+});
+
+test('getAgentInfo() returns null when no queries', function () {
+	$connection = new Connection('sqlite::memory:');
+	$panel = ConnectionPanel::initialize($connection, addBarPanel: true, name: 'foo');
+	Assert::null($panel->getAgentInfo());
 });
 
 test('Bluescreen Panel', function () {

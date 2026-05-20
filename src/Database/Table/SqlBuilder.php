@@ -8,7 +8,7 @@
 namespace Nette\Database\Table;
 
 use Nette;
-use Nette\Database\{Conventions, Driver, Explorer, IStructure, SqlLiteral};
+use Nette\Database\{Conventions, Driver, EntityMapping, Explorer, IStructure, SqlLiteral};
 use function count, is_array, strlen;
 
 
@@ -63,6 +63,7 @@ class SqlBuilder
 	private string $conditionScope = '';
 	private readonly Driver $driver;
 	private readonly IStructure $structure;
+	private readonly ?EntityMapping $entityMapping;
 
 	/** @var array<string, int> table fullName => exists */
 	private array $cacheTableList = [];
@@ -78,6 +79,7 @@ class SqlBuilder
 		$this->driver = $explorer->getConnection()->getDriver();
 		$this->conventions = $explorer->getConventions();
 		$this->structure = $explorer->getStructure();
+		$this->entityMapping = $explorer->getEntityMapping();
 		$tableNameParts = explode('.', $tableName);
 		$this->delimitedTable = implode('.', array_map($this->driver->delimite(...), $tableNameParts));
 		$this->checkUniqueTableName(end($tableNameParts), $tableName);
@@ -102,7 +104,7 @@ class SqlBuilder
 		$query = "UPDATE {$this->delimitedTable} SET ?set" . $this->tryDelimite($this->buildConditions());
 
 		if ($this->order !== []) {
-			$query .= ' ORDER BY ' . implode(', ', $this->order);
+			$query .= $this->tryDelimite(' ORDER BY ' . implode(', ', $this->order));
 		}
 
 		if ($this->limit !== null || $this->offset) {
@@ -986,11 +988,31 @@ class SqlBuilder
 	 */
 	protected function tryDelimite(string $s): string
 	{
+		if (!$this->entityMapping) {
+			return preg_replace_callback(
+				'#' . self::SkipQuoted . '(?<=[^\w`"\[?:]|^)[a-z_][a-z0-9_]*(?=[^\w`"(\]]|$)#Di',
+				fn(array $m): string => strtoupper($m[0]) === $m[0]
+					? $m[0]
+					: $this->driver->delimite($m[0]),
+				$s,
+			);
+		}
+
 		return preg_replace_callback(
-			'#' . self::SkipQuoted . '(?<=[^\w`"\[?:]|^)[a-z_][a-z0-9_]*(?=[^\w`"(\]]|$)#Di',
-			fn(array $m): string => strtoupper($m[0]) === $m[0]
-				? $m[0]
-				: $this->driver->delimite($m[0]),
+			'#' . self::SkipQuoted . '(?<=[^\w`"\[?:]|^)[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)*(?=[^\w`"(\]]|$)#Di',
+			function (array $m): string {
+				$parts = explode('.', $m[0]);
+				$last = count($parts) - 1;
+				foreach ($parts as $i => &$part) {
+					if (strtoupper($part) !== $part) {
+						if ($i === $last) {
+							$part = $this->entityMapping->getColumnName($part);
+						}
+						$part = $this->driver->delimite($part);
+					}
+				}
+				return implode('.', $parts);
+			},
 			$s,
 		);
 	}

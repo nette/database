@@ -465,6 +465,29 @@ class Helpers
 
 
 	/**
+	 * Translates array keys from PHP property names to database column names via EntityMapping.
+	 * Preserves integer keys and compound assignment operator suffixes (e.g. `firstName+=`).
+	 * @param  array<int|string, mixed>  $data
+	 * @return array<int|string, mixed>
+	 * @internal
+	 */
+	public static function translateColumns(array $data, EntityMapping $mapping): array
+	{
+		$result = [];
+		foreach ($data as $key => $value) {
+			if (is_int($key)) {
+				$result[$key] = $value;
+			} elseif (preg_match('#^(.*)([-+*/%&|^]=)$#D', $key, $m)) {
+				$result[$mapping->getColumnName($m[1]) . $m[2]] = $value;
+			} else {
+				$result[$mapping->getColumnName($key)] = $value;
+			}
+		}
+		return $result;
+	}
+
+
+	/**
 	 * Parses a SQL column type string into its components.
 	 * @return array{type: ?string, size: ?int, scale: ?int, parameters: ?string}
 	 */

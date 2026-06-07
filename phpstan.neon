@@ -161,7 +161,7 @@ parameters:
 		-
 			identifier: argument.type
 			message: '#expects literal-string, [\w-]+ given#'
-			count: 6
+			count: 7
 			path: src/Database/Table/Selection.php
 		-
 			identifier: argument.type

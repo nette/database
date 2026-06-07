@@ -27,7 +27,7 @@ class ConnectionPanel implements Tracy\IBarPanel
 	private int $count = 0;
 
 	/** @var list<array{Connection, string, ?array<mixed>, list<array<string, mixed>>, ?float, ?int, ?string}> */
-	private array $queries = [];
+	private array $events = [];
 
 
 	/**
@@ -35,7 +35,7 @@ class ConnectionPanel implements Tracy\IBarPanel
 	 */
 	public static function initialize(
 		Connection $connection,
-		bool $addBarPanel = false,
+		bool $addBarPanel = true,
 		string $name = '',
 		bool $explain = true,
 		?Tracy\Bar $bar = null,
@@ -89,7 +89,7 @@ class ConnectionPanel implements Tracy\IBarPanel
 
 		$trace = array_slice($trace, Tracy\Helpers::countTransparentFrames($trace));
 
-		$this->queries[] = $result instanceof Nette\Database\ResultSet
+		$this->events[] = $result instanceof Nette\Database\ResultSet
 			? [$connection, $result->getQueryString(), $result->getParameters(), $trace, $result->getTime(), $result->getRowCount(), null]
 			: [$connection, $result->queryString, null, $trace, null, null, $result->getMessage()];
 	}
@@ -135,10 +135,10 @@ class ConnectionPanel implements Tracy\IBarPanel
 			return null;
 		}
 
-		$queries = [];
+		$events = [];
 		$connection = null;
-		foreach ($this->queries as $query) {
-			[$connection, $sql, $params, , , , $error] = $query;
+		foreach ($this->events as $event) {
+			[$connection, $sql, $params, , , , $error] = $event;
 			$explain = null;
 			$command = preg_match('#\s*\(?\s*(SELECT|INSERT|UPDATE|DELETE)\s#iA', $sql, $m)
 				? strtolower($m[1])
@@ -154,12 +154,12 @@ class ConnectionPanel implements Tracy\IBarPanel
 				}
 			}
 
-			$query[] = $command;
-			$query[] = $explain;
-			$queries[] = $query;
+			$event[] = $command;
+			$event[] = $explain;
+			$events[] = $event;
 		}
 
-		return Nette\Utils\Helpers::capture(function () use ($queries, $connection) {
+		return Nette\Utils\Helpers::capture(function () use ($events, $connection) {
 			$name = $this->name;
 			$count = $this->count;
 			$totalTime = $this->totalTime;
@@ -176,7 +176,7 @@ class ConnectionPanel implements Tracy\IBarPanel
 		}
 
 		return Nette\Utils\Helpers::capture(function () {
-			$queries = $this->queries;
+			$events = $this->events;
 			$name = $this->name;
 			$count = $this->count;
 			$totalTime = $this->totalTime;

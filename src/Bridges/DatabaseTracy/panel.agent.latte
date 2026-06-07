@@ -1,4 +1,4 @@
-{varType list<array> $queries}
+{varType list<array> $events}
 {varType string $name}
 {varType int $count}
 {varType float $totalTime}
@@ -8,7 +8,7 @@
 {$count} {$count === 1 ? query : queries}{if $totalTime}, time {sprintf('%0.3f', $totalTime * 1000)} ms{/if}
 
 ```sql
-{foreach $queries as $i => [$connection, $sql, $params, $trace, $time, $rows, $error]}
+{foreach $events as $i => [$connection, $sql, $params, $trace, $time, $rows, $error]}
 	{if $i > 0}
 
 	{/if}
@@ -16,7 +16,7 @@
 	{=str_replace('```', '` ` `', trim($sql))|noescape};
 {/foreach}
 ```
-{if count($queries) < $count}
+{if count($events) < $count}
 
-	...and {$count - count($queries)} more
+	...and {$count - count($events)} more
 {/if}

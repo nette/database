@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-/** @var list<array> $queries */
+/** @var list<array> $events */
 /** @var string $name */
 /** @var int $count */
 /** @var float $totalTime */
@@ -26,7 +26,7 @@ echo '
 
 ```sql
 ';
-foreach ($queries as $i => [$connection, $sql, $params, $trace, $time, $rows, $error]) /* pos 11:1 */ {
+foreach ($events as $i => [$connection, $sql, $params, $trace, $time, $rows, $error]) /* pos 11:1 */ {
 	if ($i > 0) /* pos 12:2 */ {
 		echo "\n";
 	}
@@ -55,10 +55,10 @@ foreach ($queries as $i => [$connection, $sql, $params, $trace, $time, $rows, $e
 
 echo '```
 ';
-if (count($queries) < $count) /* pos 19:1 */ {
+if (count($events) < $count) /* pos 19:1 */ {
 	echo '
 ...and ';
-	echo Tracy\Helpers::escapeMd($count - count($queries)) /* pos 21:9 */;
+	echo Tracy\Helpers::escapeMd($count - count($events)) /* pos 21:9 */;
 	echo ' more
 ';
 }

@@ -132,7 +132,7 @@ test('update handles compound assignment operators', function () {
 });
 
 
-test('where translates via tryDelimite', function () {
+test('where translates via tryDelimit', function () {
 	$explorer = createExplorer(new UpperCaseMapping);
 	$row = $explorer->table('user_account')
 		->where('FIRST_NAME', 'Jane')
@@ -156,7 +156,7 @@ test('string literals in a condition are not translated', function () {
 });
 
 
-test('order by translates via tryDelimite', function () {
+test('order by translates via tryDelimit', function () {
 	$explorer = createExplorer(new UpperCaseMapping);
 	$rows = array_values($explorer->table('user_account')
 		->order('FIRST_NAME DESC')

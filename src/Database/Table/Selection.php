@@ -875,7 +875,7 @@ class Selection implements \Iterator, \ArrayAccess, \Countable
 
 			} elseif ($given === null || $given instanceof Nette\Database\SqlLiteral) { // a sequence does not know a key given in the data
 				$primaryKey[$primaryAutoincrementKey] = $this->explorer->getInsertId(
-					$this->explorer->getDatabaseEngine()->delimite($primarySequenceName),
+					$this->explorer->getDatabaseEngine()->delimit($primarySequenceName),
 				);
 			}
 		}

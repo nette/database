@@ -72,7 +72,7 @@ class SQLiteEngine implements Engine
 	/********************* SQL ****************d*g**/
 
 
-	public function delimite(string $name): string
+	public function delimit(string $name): string
 	{
 		return str_contains($name, ']') // there is no escape for ] inside [...]
 			? '"' . str_replace('"', '""', $name) . '"'
@@ -143,12 +143,12 @@ class SQLiteEngine implements Engine
 			: 'table_info';
 		// a primary key without an index of its own is an alias of rowid, which the database fills in
 		$rowid = true;
-		$indexes = $this->connection->query('PRAGMA index_list(?name)', $table);
+		$indexes = $this->connection->query("PRAGMA index_list({$this->delimit($table)})");
 		while ($index = $indexes->fetch()) {
 			$rowid = $rowid && ($index['origin'] ?? null) !== 'pk';
 		}
 
-		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table);
+		$rows = $this->connection->query("PRAGMA $pragma({$this->delimit($table)})");
 		while ($row = $rows->fetch()) {
 			if (($row['hidden'] ?? 0) === 1) { // hidden column of a virtual table
 				continue;
@@ -178,7 +178,7 @@ class SQLiteEngine implements Engine
 	public function getIndexes(string $table): array
 	{
 		$indexes = [];
-		$rows = $this->connection->query('PRAGMA index_list(?name)', $table);
+		$rows = $this->connection->query("PRAGMA index_list({$this->delimit($table)})");
 		while ($row = $rows->fetch()) {
 			$id = (string) $row['name'];
 			$columns = [];
@@ -216,7 +216,7 @@ class SQLiteEngine implements Engine
 	public function getForeignKeys(string $table): array
 	{
 		$keys = [];
-		$rows = $this->connection->query('PRAGMA foreign_key_list(?name)', $table);
+		$rows = $this->connection->query("PRAGMA foreign_key_list({$this->delimit($table)})");
 		while ($row = $rows->fetch()) {
 			if ($row['to'] === null) { // omitted columns mean the primary key
 				$primary = array_column(array_column($this->getColumns($row['table']), 'vendor'), 'name', 'pk');

@@ -9,6 +9,7 @@ namespace Nette\Database;
 
 use JetBrains\PhpStorm\Language;
 use Nette;
+use Nette\Caching\Cache;
 use Nette\Utils\Arrays;
 use function func_get_args, is_int;
 
@@ -16,7 +17,7 @@ use function func_get_args, is_int;
 /**
  * Manages database connection and executes SQL queries.
  */
-class Connection
+class Explorer
 {
 	private const Drivers = [
 		'pdo-mssql' => Drivers\PDO\MSSQL\Driver::class,
@@ -44,6 +45,10 @@ class Connection
 	private TypeConverter $typeConverter;
 	private ?SqlLiteral $lastQuery = null;
 	private int $transactionDepth = 0;
+	private ?Cache $cache = null;
+	private ?Conventions $conventions = null;
+	private ?IStructure $structure = null;
+	private ?EntityMapping $entityMapping = null;
 
 
 	/** @param array<mixed> $options */
@@ -479,4 +484,139 @@ class Connection
 	{
 		return new SqlLiteral($value, $params);
 	}
+
+
+	/********************* active row ****************d*g**/
+
+
+	public function table(string $table): Table\Selection
+	{
+		return new Table\Selection($this, $table);
+	}
+
+
+	public function setCache(Cache $cache): static
+	{
+		if (isset($this->structure)) {
+			throw new \LogicException('Cannot set cache after structure is created.');
+		}
+		$this->cache = $cache;
+		return $this;
+	}
+
+
+	/** @internal */
+	public function getCache(): ?Cache
+	{
+		return $this->cache;
+	}
+
+
+	public function setConventions(Conventions $conventions): static
+	{
+		if (isset($this->conventions)) {
+			throw new \LogicException('Conventions are already set.');
+		}
+		$this->conventions = $conventions;
+		return $this;
+	}
+
+
+	/** @internal */
+	public function getConventions(): Conventions
+	{
+		return $this->conventions ??= new Conventions\DiscoveredConventions($this->getStructure());
+	}
+
+
+	public function setEntityMapping(EntityMapping $mapping): static
+	{
+		if (isset($this->structure)) {
+			throw new \LogicException('Cannot set entity mapping after structure is created.');
+		}
+		$this->entityMapping = $mapping;
+		return $this;
+	}
+
+
+	public function getEntityMapping(): ?EntityMapping
+	{
+		return $this->entityMapping;
+	}
+
+
+	/**
+	 * Checks that entity-mapping name translation is invertible over the actual columns
+	 * of every table, so that each column stays addressable: a column whose property name
+	 * translates back to a different column (e.g. a camelCase column under camelCase
+	 * mapping, or two columns sharing one property name) would be silently unreachable
+	 * and toArray() would list a key that cannot be read. A column name has to translate to
+	 * itself, otherwise it would lead to another column. Attached to Structure::$onRebuild,
+	 * so it runs only when the structure cache is being (re)built; a failure prevents
+	 * caching, so every subsequent request repeats the rebuild and fails loudly again.
+	 * @internal
+	 */
+	public function validateEntityMapping(): void
+	{
+		if (!$this->entityMapping) {
+			return;
+		}
+
+		$structure = $this->getStructure();
+		foreach ($structure->getTables() as $tableInfo) {
+			$table = $tableInfo['name'];
+			foreach ($structure->getColumns($table) as $column) {
+				$property = $this->entityMapping->getPropertyName($column['name']);
+				$back = $this->entityMapping->getColumnName($property);
+				if ($back !== $column['name']) {
+					$hint = preg_match('#_\d#', $column['name'])
+						? "An underscore directly before a digit has no camelCase form; map the column explicitly via the mapping's except option, or rename it."
+						: 'Rename the column or adjust the mapping.';
+					throw new Nette\InvalidStateException("Column '$table.{$column['name']}' cannot be addressed through entity mapping: its property name '$property' translates back to column '$back'. $hint");
+				}
+
+				$other = $this->entityMapping->getColumnName($column['name']);
+				if ($other !== $column['name']) {
+					throw new Nette\InvalidStateException("Column '$table.{$column['name']}' cannot be addressed through entity mapping: its name is taken for a property name and translates to column '$other'. Rename the property in the mapping.");
+				}
+			}
+		}
+	}
+
+
+	/** @internal */
+	public function getStructure(): IStructure
+	{
+		if (!$this->structure) {
+			$this->structure = new Structure($this->getDatabaseEngine(), $this->getCache());
+			if ($this->entityMapping) {
+				$this->structure->onRebuild[] = fn() => $this->validateEntityMapping();
+			}
+		}
+
+		return $this->structure;
+	}
+
+
+	/** @internal */
+	public function createActiveRow(Table\Selection $selection, array $row): Table\ActiveRow
+	{
+		$class = $this->entityMapping?->getClassName($selection->getName());
+		$class = $class && class_exists($class) ? $class : Table\ActiveRow::class;
+		return new $class($row, $selection);
+	}
+
+
+	/** @internal */
+	public function createGroupedSelectionInstance(
+		Table\Selection $selection,
+		string $table,
+		string $column,
+	): Table\GroupedSelection
+	{
+		return new Table\GroupedSelection($this, $table, $column, $selection);
+	}
 }
+
+
+class_exists(Connection::class);

@@ -10,12 +10,12 @@ use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
-$connection = connectToDB()->getConnection();
+$connection = connectToDB();
 $connection->query('DROP TABLE IF EXISTS delimiter_test');
 $connection->query('CREATE TABLE delimiter_test (id INT, txt VARCHAR(200))');
 
 
-function load(Nette\Database\Connection $connection, string $sql): array
+function load(Nette\Database\Explorer $connection, string $sql): array
 {
 	$connection->query('DELETE FROM delimiter_test');
 	Helpers::loadFromFile($connection, Tester\FileMock::create($sql));

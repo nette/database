@@ -5,20 +5,20 @@
  * @dataProvider? databases.ini  mysql
  */
 
-use Nette\Database\Connection;
+use Nette\Database\Explorer;
 use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
 
-function connect(string $dsnSuffix = '', array $options = []): Connection
+function connect(string $dsnSuffix = '', array $options = []): Explorer
 {
 	$args = Tester\Environment::loadData();
-	return new Connection($args['dsn'] . $dsnSuffix, $args['username'], $args['password'], $options);
+	return new Explorer($args['dsn'] . $dsnSuffix, $args['username'], $args['password'], $options);
 }
 
 
-function getCharset(Connection $connection): string
+function getCharset(Explorer $connection): string
 {
 	return $connection->fetchField('SELECT @@character_set_client');
 }

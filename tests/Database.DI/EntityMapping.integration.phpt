@@ -7,8 +7,7 @@
 
 use Nette\Caching\Cache;
 use Nette\Caching\Storages\MemoryStorage;
-use Nette\Database\{Connection, DefaultEntityMapping, EntityMapping, Explorer, Structure};
-use Nette\Database\Conventions\DiscoveredConventions;
+use Nette\Database\{DefaultEntityMapping, EntityMapping, Explorer};
 use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
@@ -40,20 +39,19 @@ class UpperCaseMapping implements EntityMapping
 
 function createExplorer(EntityMapping $mapping): Explorer
 {
-	$connection = new Connection('sqlite::memory:');
-	$connection->query('CREATE TABLE user_account (
+	$explorer = new Explorer('sqlite::memory:');
+	$explorer->query('CREATE TABLE user_account (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		first_name TEXT NOT NULL,
 		last_name TEXT NOT NULL,
 		email_address TEXT NOT NULL
 	)');
-	$connection->query("INSERT INTO user_account (first_name, last_name, email_address) VALUES ('John', 'Doe', 'john@example.com')");
-	$connection->query("INSERT INTO user_account (first_name, last_name, email_address) VALUES ('Jane', 'Smith', 'jane@example.com')");
+	$explorer->query("INSERT INTO user_account (first_name, last_name, email_address) VALUES ('John', 'Doe', 'john@example.com')");
+	$explorer->query("INSERT INTO user_account (first_name, last_name, email_address) VALUES ('Jane', 'Smith', 'jane@example.com')");
 
-	$storage = new Cache(new MemoryStorage);
-	$structure = new Structure($connection->getDatabaseEngine(), $storage);
-	$conventions = new DiscoveredConventions($structure);
-	return new Explorer($connection, $structure, $conventions, $storage, $mapping);
+	return $explorer
+		->setCache(new Cache(new MemoryStorage))
+		->setEntityMapping($mapping);
 }
 
 
@@ -123,9 +121,8 @@ test('update translates property keys to column names', function () {
 
 test('update handles compound assignment operators', function () {
 	$explorer = createExplorer(new UpperCaseMapping);
-	$connection = $explorer->getConnection();
-	$connection->query('CREATE TABLE product (id INTEGER PRIMARY KEY, total_score INTEGER NOT NULL)');
-	$connection->query('INSERT INTO product (total_score) VALUES (10)');
+	$explorer->query('CREATE TABLE product (id INTEGER PRIMARY KEY, total_score INTEGER NOT NULL)');
+	$explorer->query('INSERT INTO product (total_score) VALUES (10)');
 
 	$row = $explorer->table('product')->get(1);
 	$row->update(['TOTAL_SCORE+=' => 5]);
@@ -232,9 +229,8 @@ test('Selection::update translates property keys', function () {
 
 test('Selection::update translates compound assignment', function () {
 	$explorer = createExplorer(new UpperCaseMapping);
-	$connection = $explorer->getConnection();
-	$connection->query('CREATE TABLE counter (id INTEGER PRIMARY KEY, total_score INTEGER NOT NULL)');
-	$connection->query('INSERT INTO counter (total_score) VALUES (10)');
+	$explorer->query('CREATE TABLE counter (id INTEGER PRIMARY KEY, total_score INTEGER NOT NULL)');
+	$explorer->query('INSERT INTO counter (total_score) VALUES (10)');
 
 	$explorer->table('counter')->where('ID', 1)->update(['TOTAL_SCORE+=' => 7]);
 

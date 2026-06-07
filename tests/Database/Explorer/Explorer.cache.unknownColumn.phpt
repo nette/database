@@ -5,22 +5,20 @@
  * @dataProvider? ../databases.ini
  */
 
-use Nette\Caching\Cache;
-use Nette\Caching\Storages\MemoryStorage;
-use Nette\Database\Conventions\{DiscoveredConventions, StaticConventions};
-use Nette\Database\{Explorer, Structure};
+use Nette\Database\Conventions\StaticConventions;
 use Tester\Assert;
 
 require __DIR__ . '/../../bootstrap.php';
 
-$connection = connectToDB()->getConnection();
-Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
-$structure = new Structure($connection->getDatabaseEngine(), new Cache(new MemoryStorage));
 
+foreach (['static' => new StaticConventions, 'discovered' => null] as $name => $conventions) {
+	test("$name conventions", function () use ($conventions) {
+		$explorer = connectToDB();
+		Nette\Database\Helpers::loadFromFile($explorer, __DIR__ . "/../files/{$GLOBALS['driverName']}-nette_test1.sql");
+		if ($conventions) {
+			$explorer->setConventions($conventions);
+		}
 
-foreach (['static' => new StaticConventions, 'discovered' => new DiscoveredConventions($structure)] as $name => $conventions) {
-	test("$name conventions", function () use ($connection, $structure, $conventions) {
-		$explorer = new Explorer($connection, $structure, $conventions, new Cache(new MemoryStorage));
 		$column = 'title FROM book UNION SELECT name';
 		$queries = [];
 		foreach ([

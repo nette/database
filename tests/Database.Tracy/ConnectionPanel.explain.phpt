@@ -12,7 +12,7 @@ require __DIR__ . '/../bootstrap.php';
 
 
 test('EXPLAIN does not run the second statement again', function () {
-	$connection = connectToDB()->getConnection();
+	$connection = connectToDB();
 	$connection->query('DROP TABLE IF EXISTS explain_test');
 	$connection->query('CREATE TABLE explain_test (id INT)');
 	$panel = ConnectionPanel::initialize($connection, addBarPanel: true);
@@ -23,7 +23,7 @@ test('EXPLAIN does not run the second statement again', function () {
 	$connection->query('SELECT id FROM explain_test;');
 	Assert::contains('nette-DbConnectionPanel-explain"', $panel->getPanel());
 
-	$connection = connectToDB()->getConnection();
+	$connection = connectToDB();
 	Assert::same(1, $connection->fetchField('SELECT COUNT(*) FROM explain_test'));
 	$connection->query('DROP TABLE explain_test');
 });

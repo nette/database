@@ -11,7 +11,7 @@ namespace Nette\Database;
 /**
  * Marks transient exceptions that are safe to retry because the server
  * guarantees the transaction was rolled back, such as deadlocks or lock
- * timeouts. Connection::transaction() retries the callback automatically
+ * timeouts. Explorer::transaction() retries the callback automatically
  * when $attempts > 1.
  */
 interface RetryableException

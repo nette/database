@@ -11,12 +11,11 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 $explorer = connectToDB();
-$connection = $explorer->getConnection();
 
-Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
+Nette\Database\Helpers::loadFromFile($explorer, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
 
 
-test('reading only the primary key triggers no SELECT', function () use ($explorer, $connection) {
+test('reading only the primary key triggers no SELECT', function () use ($explorer) {
 	$row = $explorer->table('author')->insert([
 		'name' => 'Eddard Stark',
 		'web' => 'http://example.com',
@@ -24,14 +23,14 @@ test('reading only the primary key triggers no SELECT', function () use ($explor
 	]);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	Assert::type('int', $row->id);
 	Assert::same(0, $count);
 });
 
 
-test('reading a non-primary column triggers exactly one SELECT', function () use ($explorer, $connection) {
+test('reading a non-primary column triggers exactly one SELECT', function () use ($explorer) {
 	$row = $explorer->table('author')->insert([
 		'name' => 'Catelyn Stark',
 		'web' => 'http://example.com',
@@ -39,7 +38,7 @@ test('reading a non-primary column triggers exactly one SELECT', function () use
 	]);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	Assert::same('Catelyn Stark', $row->name);
 	Assert::same(1, $count);
@@ -49,7 +48,7 @@ test('reading a non-primary column triggers exactly one SELECT', function () use
 });
 
 
-test('toArray() materializes the whole row', function () use ($explorer, $connection) {
+test('toArray() materializes the whole row', function () use ($explorer) {
 	$row = $explorer->table('author')->insert([
 		'name' => 'Robb Stark',
 		'web' => 'http://example.com',
@@ -57,7 +56,7 @@ test('toArray() materializes the whole row', function () use ($explorer, $connec
 	]);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	$arr = $row->toArray();
 	Assert::same(1, $count);
@@ -133,7 +132,7 @@ test('row inserted via related() gets the group column and is fully usable', fun
 });
 
 
-test('row inserted into an already loaded group is usable in the group as well', function () use ($explorer, $connection) {
+test('row inserted into an already loaded group is usable in the group as well', function () use ($explorer) {
 	$author = $explorer->table('author')->insert([
 		'name' => 'Brienne of Tarth',
 		'web' => 'http://example.com',
@@ -144,7 +143,7 @@ test('row inserted into an already loaded group is usable in the group as well',
 	$inserted = $author->related('book.author_id')->insert(['title' => 'Oathkeeper']);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	$books = $author->related('book.author_id')->fetchAll();
 	Assert::same($inserted, $books[$inserted->id]);
@@ -190,12 +189,12 @@ test('lazy row stays consistent across related(), completion and update()', func
 });
 
 
-test('composite integer primary key is lazy as well', function () use ($explorer, $connection) {
+test('composite integer primary key is lazy as well', function () use ($explorer) {
 	$book = $explorer->table('book')->insert(['title' => 'Dragonstone', 'author_id' => 11]);
 	$tag = $explorer->table('tag')->insert(['name' => 'isle']);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	$row = $explorer->table('book_tag')->insert(['book_id' => $book->id, 'tag_id' => (string) $tag->id]);
 	Assert::same(1, $count);
@@ -203,12 +202,12 @@ test('composite integer primary key is lazy as well', function () use ($explorer
 });
 
 
-test('primary key in a form the database may store differently is fetched at once', function () use ($explorer, $connection) {
+test('primary key in a form the database may store differently is fetched at once', function () use ($explorer) {
 	$book = $explorer->table('book')->insert(['title' => 'Harrenhal', 'author_id' => 11]);
 	$tag = $explorer->table('tag')->insert(['name' => 'castle']);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	$row = $explorer->table('book_tag')->insert(['book_id' => "0{$book->id}", 'tag_id' => $tag->id]);
 	Assert::same(2, $count);
@@ -216,12 +215,12 @@ test('primary key in a form the database may store differently is fetched at onc
 });
 
 
-test('update() of a lazy row completes it first', function () use ($explorer, $connection) {
+test('update() of a lazy row completes it first', function () use ($explorer) {
 	$row = $explorer->table('author')->insert(['name' => 'Bran Stark', 'web' => 'http://example.com']);
 	$row->update(['name' => 'Three-Eyed Raven']);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	Assert::same('Three-Eyed Raven', $row->toArray()['name']);
 	Assert::same(0, $count);
@@ -267,14 +266,12 @@ test('lazy row that no longer exists reports it on every access', function () us
 });
 
 
-test('lazy row of a class with its own constructor', function () use ($connection) {
-	$storage = new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage);
-	$structure = new Nette\Database\Structure($connection->getDatabaseEngine(), $storage);
-	$conventions = new Nette\Database\Conventions\DiscoveredConventions($structure);
-	$explorer = new class ($connection, $structure, $conventions, $storage) extends Nette\Database\Explorer {
-		public function createActiveRow(array $data, Nette\Database\Table\Selection $selection): Nette\Database\Table\ActiveRow
+test('lazy row of a class with its own constructor', function () use ($driverName) {
+	$args = Tester\Environment::loadData() + ['username' => null, 'password' => null, 'options' => []];
+	$explorer = new class ($args['dsn'], $args['username'], $args['password'], $args['options']) extends Nette\Database\Explorer {
+		public function createActiveRow(Nette\Database\Table\Selection $selection, array $row): Nette\Database\Table\ActiveRow
 		{
-			return new class ($data, $selection) extends Nette\Database\Table\ActiveRow {
+			return new class ($row, $selection) extends Nette\Database\Table\ActiveRow {
 				public bool $constructed = false;
 
 
@@ -286,6 +283,9 @@ test('lazy row of a class with its own constructor', function () use ($connectio
 			};
 		}
 	};
+
+	$explorer->setCache(new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage));
+	Nette\Database\Helpers::loadFromFile($explorer, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
 
 	$row = $explorer->table('tag')->insert(['name' => 'custom']);
 	Assert::same('custom', $row->name);

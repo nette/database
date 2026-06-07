@@ -9,7 +9,7 @@ use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
-$connection = connectToDB()->getConnection();
+$connection = connectToDB();
 Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/files/{$driverName}-nette_test1.sql");
 
 
@@ -121,7 +121,7 @@ test('error of a later row is reported like an error of the query', function () 
 		'sqlsrv' => 'SELECT 1 / (n - 2) FROM (SELECT ? AS n UNION ALL SELECT 2) AS t',
 		default => 'SELECT n * 9223372036854775807 FROM (SELECT ? AS n UNION ALL SELECT 2) AS t',
 	};
-	$connection = connectToDB($options)->getConnection();
+	$connection = connectToDB($options);
 	$e = Assert::exception(
 		fn() => $connection->query($sql, 1)->fetchAll(),
 		Nette\Database\DriverException::class,

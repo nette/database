@@ -9,7 +9,7 @@ use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
-$connection = connectToDB()->getConnection();
+$connection = connectToDB();
 
 Assert::same(['SELECT name FROM author', []], $connection->preprocess('SELECT name FROM author'));
 
@@ -17,10 +17,10 @@ Assert::same(['SELECT ?', ['string']], $connection->preprocess('SELECT ?', 'stri
 
 
 test('query run while the parameters are formatted does not affect the outer one', function () {
-	$connection = connectToDB()->getConnection();
+	$connection = connectToDB();
 	$lazy = new class ($connection) {
 		public function __construct(
-			private Nette\Database\Connection $connection,
+			private Nette\Database\Explorer $connection,
 		) {
 		}
 

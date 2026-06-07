@@ -12,7 +12,7 @@ require __DIR__ . '/../bootstrap.php';
 
 test('quoted text next to a placeholder stays a text', function () {
 	foreach ([[], ['charset' => 'gbk']] as $options) {
-		$connection = connectToDB($options)->getConnection();
+		$connection = connectToDB($options);
 		foreach (["it's ?", "x' ?name", "a\\' ? ' ?name", "a\\\\' ?", "\\' ?", "'", "''", "\0'?"] as $text) {
 			$sql = 'SELECT ' . $connection->quote($text) . ', ?';
 			Assert::same([$sql, ['x']], $connection->preprocess($sql, 'x'));
@@ -23,7 +23,7 @@ test('quoted text next to a placeholder stays a text', function () {
 
 
 test('apostrophe after a character ending with a backslash', function () {
-	$connection = connectToDB(['charset' => 'gbk'])->getConnection();
+	$connection = connectToDB(['charset' => 'gbk']);
 	foreach (["\x81\x5C'", "\x81\x5C\\'", "\x81'", "\x81\\'"] as $text) {
 		Assert::same(strtoupper(bin2hex($text)), $connection->fetchField('SELECT HEX(' . $connection->quote($text) . ')'));
 	}

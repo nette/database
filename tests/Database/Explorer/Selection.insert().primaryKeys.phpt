@@ -10,9 +10,8 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 $explorer = connectToDB();
-$connection = $explorer->getConnection();
 
-Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/../files/{$driverName}-nette_test4.sql");
+Nette\Database\Helpers::loadFromFile($explorer, __DIR__ . "/../files/{$driverName}-nette_test4.sql");
 
 test('insert into table with simple primary index (autoincrement)', function () use ($explorer) {
 	$simplePkAutoincrementResult = $explorer->table('simple_pk_autoincrement')->insert([
@@ -151,7 +150,7 @@ test('insert into table without primary key', function () use ($explorer) {
 	Assert::null($noPkResult1);
 });
 
-test('composite primary key insert returns a lazy row', function () use ($explorer, $connection) {
+test('composite primary key insert returns a lazy row', function () use ($explorer) {
 	$row = $explorer->table('multi_pk_no_autoincrement')->insert([
 		'identifier1' => 7,
 		'identifier2' => 14,
@@ -159,7 +158,7 @@ test('composite primary key insert returns a lazy row', function () use ($explor
 	]);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	Assert::same(7, $row->identifier1);
 	Assert::same(14, $row->identifier2);
@@ -169,7 +168,7 @@ test('composite primary key insert returns a lazy row', function () use ($explor
 	Assert::same(1, $count); // the first non-primary access fetches the rest
 });
 
-test('numeric-string primary key values are normalized to int for integer columns', function () use ($explorer, $connection) {
+test('numeric-string primary key values are normalized to int for integer columns', function () use ($explorer) {
 	$row = $explorer->table('multi_pk_no_autoincrement')->insert([
 		'identifier1' => '8',
 		'identifier2' => '16',
@@ -177,21 +176,21 @@ test('numeric-string primary key values are normalized to int for integer column
 	]);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	Assert::same(8, $row->identifier1);
 	Assert::same(16, $row->identifier2);
 	Assert::same(0, $count); // normalized without fetching the row
 });
 
-test('numeric-string value in a string primary key column stays a string', function () use ($explorer, $connection) {
+test('numeric-string value in a string primary key column stays a string', function () use ($explorer) {
 	$row = $explorer->table('string_pk')->insert([
 		'identifier1' => '9',
 		'note' => 'string pk',
 	]);
 
 	$count = 0;
-	$connection->onQuery[] = function () use (&$count) { $count++; };
+	$explorer->onQuery[] = function () use (&$count) { $count++; };
 
 	Assert::same('9', $row->identifier1);
 	Assert::same(0, $count);

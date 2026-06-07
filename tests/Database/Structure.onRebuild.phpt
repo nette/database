@@ -6,30 +6,30 @@
 
 use Nette\Caching\Cache;
 use Nette\Caching\Storages\MemoryStorage;
-use Nette\Database\{Connection, Structure};
+use Nette\Database\{Explorer, Structure};
 use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
 
-$connection = new Connection('sqlite::memory:');
-$connection->query('CREATE TABLE item (id INTEGER PRIMARY KEY)');
+$explorer = new Explorer('sqlite::memory:');
+$explorer->query('CREATE TABLE item (id INTEGER PRIMARY KEY)');
 
 
-test('the handler sees the structure and is called only when it is built', function () use ($connection) {
+test('the handler sees the structure and is called only when it is built', function () use ($explorer) {
 	$storage = new Cache(new MemoryStorage);
 	$log = [];
 	$handler = function (Structure $structure) use (&$log) {
 		$log[] = $structure->getPrimaryKey('item');
 	};
 
-	$structure = new Structure($connection->getDatabaseEngine(), $storage);
+	$structure = new Structure($explorer->getDatabaseEngine(), $storage);
 	$structure->onRebuild[] = $handler;
 	$structure->getTables();
 	$structure->getTables();
 	Assert::same(['id'], $log);
 
-	$cached = new Structure($connection->getDatabaseEngine(), $storage);
+	$cached = new Structure($explorer->getDatabaseEngine(), $storage);
 	$cached->onRebuild[] = $handler;
 	$cached->getTables();
 	Assert::same(['id'], $log);
@@ -39,8 +39,8 @@ test('the handler sees the structure and is called only when it is built', funct
 });
 
 
-test('a structure refused by the handler is neither cached nor used later', function () use ($connection) {
-	$structure = new Structure($connection->getDatabaseEngine(), new Cache(new MemoryStorage));
+test('a structure refused by the handler is neither cached nor used later', function () use ($explorer) {
+	$structure = new Structure($explorer->getDatabaseEngine(), new Cache(new MemoryStorage));
 	$refuse = true;
 	$structure->onRebuild[] = function () use (&$refuse) {
 		if ($refuse) {

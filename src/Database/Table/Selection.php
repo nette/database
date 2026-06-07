@@ -891,12 +891,12 @@ class Selection implements \Iterator, \ArrayAccess, \Countable
 
 		$types = array_column($this->explorer->getStructure()->getColumns($this->name), 'nativeType', 'name');
 		$isInteger = fn($value, $column) => (is_int($value) || (is_string($value) && (string) (int) $value === $value))
-			&& $this->explorer->getConnection()->getTypeConverter()->isInteger($types[$column] ?? '');
+			&& $this->explorer->getTypeConverter()->isInteger($types[$column] ?? '');
 
 		if (array_all($primaryKey, $isInteger)) {
 			// the key is what the database holds, so the remaining columns can wait for the first access
 			/** @phpstan-var T $row */
-			$row = $this->explorer->createActiveRow(array_map(intval(...), $primaryKey), $selection);
+			$row = $this->explorer->createActiveRow($selection, array_map(intval(...), $primaryKey));
 			$row->deferFetch();
 
 		} else { // any other key may be stored in a different form

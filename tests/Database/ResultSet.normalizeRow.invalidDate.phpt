@@ -14,7 +14,7 @@ $options = str_starts_with(Tester\Environment::loadData()['dsn'], 'mysql:')
 	: [];
 
 foreach ([false, true] as $newDateTime) {
-	$connection = connectToDB(['newDateTime' => $newDateTime] + $options)->getConnection();
+	$connection = connectToDB(['newDateTime' => $newDateTime] + $options);
 	$connection->query('DROP TABLE IF EXISTS date_test');
 	$type = ['mysql' => 'DATE', 'sqlsrv' => 'DATETIME2'][$driverName] ?? 'TIMESTAMP';
 	$connection->query("CREATE TABLE date_test (id INT, d $type)");

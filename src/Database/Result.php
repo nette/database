@@ -30,7 +30,7 @@ class Result implements \Iterator
 
 
 	public function __construct(
-		private readonly Connection $connection,
+		private readonly Explorer $explorer,
 		private readonly SqlLiteral $query,
 		private readonly ?Drivers\Result $result,
 		private readonly float $time,
@@ -39,9 +39,9 @@ class Result implements \Iterator
 
 
 	#[\Deprecated(since: '3.1.4')]
-	public function getConnection(): Connection
+	public function getConnection(): Explorer
 	{
-		return $this->connection;
+		return $this->explorer;
 	}
 
 
@@ -159,7 +159,7 @@ class Result implements \Iterator
 		try {
 			$data = $this->result?->fetch();
 		} catch (DriverException $e) { // the database computes some rows only when they are read
-			throw $this->connection->convertException(new DriverException($e->getMessage(), $e->getSqlState(), $e->getDriverCode() ?? 0, $this->query, $e));
+			throw $this->explorer->convertException(new DriverException($e->getMessage(), $e->getSqlState(), $e->getDriverCode(), $this->query, $e));
 		}
 
 		if ($data === null) {
@@ -249,8 +249,8 @@ class Result implements \Iterator
 
 	private function normalizeRow(array $row): array
 	{
-		$engine = $this->connection->getDatabaseEngine();
-		$converter = $this->connection->getTypeConverter();
+		$engine = $this->explorer->getDatabaseEngine();
+		$converter = $this->explorer->getTypeConverter();
 		$this->meta ??= $this->getColumnsMeta();
 		foreach ($row as $key => $value) {
 			$row[$key] = isset($value, $this->meta[$key])

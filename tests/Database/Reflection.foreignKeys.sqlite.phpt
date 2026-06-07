@@ -9,7 +9,7 @@ use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
-$connection = connectToDB()->getConnection();
+$connection = connectToDB();
 
 $connection->query('CREATE TABLE simple (name TEXT, id INTEGER PRIMARY KEY)');
 $connection->query('CREATE TABLE composite (a INTEGER, c TEXT, b INTEGER, PRIMARY KEY (b, a))');

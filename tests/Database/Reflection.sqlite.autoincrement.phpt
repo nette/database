@@ -9,7 +9,7 @@ use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
 
-$connection = connectToDB()->getConnection();
+$connection = connectToDB();
 $driver = $connection->getDatabaseEngine();
 
 
@@ -57,20 +57,12 @@ test('insert() into a rowid table returns the inserted row', function () use ($c
 	$connection->query('CREATE TABLE ai_insert (id INTEGER PRIMARY KEY, name TEXT)');
 	$connection->query('CREATE TABLE ai_insert_desc (id INTEGER PRIMARY KEY DESC, name TEXT)');
 	$connection->query("INSERT INTO ai_insert_desc VALUES (2, 'old')");
-	$storage = new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage);
-	$structure = new Nette\Database\Structure($connection->getDatabaseEngine(), $storage);
-	$explorer = new Nette\Database\Explorer(
-		$connection,
-		$structure,
-		new Nette\Database\Conventions\DiscoveredConventions($structure),
-		$storage,
-	);
 
-	$row = $explorer->table('ai_insert')->insert(['name' => 'first']);
+	$row = $connection->table('ai_insert')->insert(['name' => 'first']);
 	Assert::same(1, $row->id);
 	Assert::same('first', $row->name);
 
-	$row = $explorer->table('ai_insert_desc')->insert(['id' => 42, 'name' => 'new']); // its rowid is 2
+	$row = $connection->table('ai_insert_desc')->insert(['id' => 42, 'name' => 'new']); // its rowid is 2
 	Assert::same(42, $row->id);
 	Assert::same('new', $row->name);
 });

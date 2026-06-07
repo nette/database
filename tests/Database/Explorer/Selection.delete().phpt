@@ -10,13 +10,12 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 $explorer = connectToDB();
-$connection = $explorer->getConnection();
 
-Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
+Nette\Database\Helpers::loadFromFile($explorer, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
 
 
-test('parameters of the clauses that are not in the query are not used', function () use ($explorer, $connection) {
-	$connection->beginTransaction();
+test('parameters of the clauses that are not in the query are not used', function () use ($explorer) {
+	$explorer->beginTransaction();
 	$titles = fn() => array_values($explorer->table('book')->order('id')->fetchPairs(null, 'title'));
 
 	$explorer->table('book')->where('author_id', 12)->order('title = ? DESC', 'OR 1=1')->delete();
@@ -24,7 +23,7 @@ test('parameters of the clauses that are not in the query are not used', functio
 
 	$explorer->table('book')->joinWhere(':book_tag', 'tag_id', 'OR 1=1')->where('author_id', 11)->delete();
 	Assert::same([], $titles());
-	$connection->rollBack();
+	$explorer->rollBack();
 });
 
 
@@ -43,12 +42,12 @@ test('grouped selection cannot be updated or deleted', function () use ($explore
 });
 
 
-test('limit deletes the rows given by the order', function () use ($explorer, $connection, $driverName) {
+test('limit deletes the rows given by the order', function () use ($explorer, $driverName) {
 	if ($driverName !== 'mysql') { // the others do not support LIMIT in DELETE
 		return;
 	}
 
-	$connection->beginTransaction();
+	$explorer->beginTransaction();
 	$explorer->table('book')->order('title = ? DESC', 'Nette')->order('id DESC')->limit(1)->delete();
 	Assert::null($explorer->table('book')->where('title', 'Nette')->fetch());
 
@@ -57,7 +56,7 @@ test('limit deletes the rows given by the order', function () use ($explorer, $c
 
 	$explorer->table('book')->order("title = 'Dibi' DESC")->limit(1)->delete();
 	Assert::null($explorer->table('book')->where('title', 'Dibi')->fetch());
-	$connection->rollBack();
+	$explorer->rollBack();
 });
 
 

@@ -47,31 +47,28 @@ class BookRow extends Table\ActiveRow
 
 class EntityExplorer extends Nette\Database\Explorer
 {
-	public function createActiveRow(array $data, Table\Selection $selection): Table\ActiveRow
+	public function createActiveRow(Table\Selection $selection, array $row): Table\ActiveRow
 	{
 		return match ($selection->getName()) {
-			'book' => new BookRow($data, $selection),
-			'hook_article' => new ArticleRow($data, $selection),
-			default => parent::createActiveRow($data, $selection),
+			'book' => new BookRow($row, $selection),
+			'hook_article' => new ArticleRow($row, $selection),
+			default => parent::createActiveRow($selection, $row),
 		};
 	}
 }
 
 
-$explorer = connectToDB();
-$connection = $explorer->getConnection();
-Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
+connectToDB(); // detects the driver and takes the lock
+$args = Tester\Environment::loadData() + ['username' => null, 'password' => null, 'options' => []];
+$explorer = new EntityExplorer($args['dsn'], $args['username'], $args['password'], $args['options']);
+$explorer->setCache(new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage));
+Nette\Database\Helpers::loadFromFile($explorer, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
 
 try {
-	$connection->query('DROP TABLE hook_article');
+	$explorer->query('DROP TABLE hook_article');
 } catch (Nette\Database\DriverException) {
 }
-$connection->query('CREATE TABLE hook_article (id int NOT NULL PRIMARY KEY, state varchar(20), note varchar(50))');
-
-$cacheMemoryStorage = new Nette\Caching\Cache(new Nette\Caching\Storages\MemoryStorage);
-$structure = new Nette\Database\Structure($connection->getDatabaseEngine(), $cacheMemoryStorage);
-$conventions = new Nette\Database\Conventions\DiscoveredConventions($structure);
-$explorer = new EntityExplorer($connection, $structure, $conventions, $cacheMemoryStorage);
+$explorer->query('CREATE TABLE hook_article (id int NOT NULL PRIMARY KEY, state varchar(20), note varchar(50))');
 
 $explorer->table('hook_article')->insertMany([
 	['id' => 1, 'state' => 'published', 'note' => 'first'],

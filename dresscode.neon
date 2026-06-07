@@ -14,6 +14,9 @@ fileExtensions:
 
 imports: {grouping: {class: grouped}}
 
+# the attribute makes PHP report a deprecation at every use, the annotations stay silent
+upgrading: {phpdoc: {deprecated: keep}}
+
 overrides:
 	-
 		paths: [src]

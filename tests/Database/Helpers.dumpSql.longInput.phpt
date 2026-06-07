@@ -5,6 +5,7 @@
  */
 
 use Nette\Database\Helpers;
+use Nette\Database\SqlLiteral;
 use Tester\Assert;
 
 require __DIR__ . '/../bootstrap.php';
@@ -14,7 +15,7 @@ test('a lot of empty lines', function () {
 	foreach (["\n", "\r\n", " \n", "\t\r\n"] as $line) {
 		Assert::same(
 			"<pre class=\"dump\"><strong style=\"color:blue\">SELECT</strong> 'a\nb'</pre>\n",
-			Helpers::dumpSql("SELECT 'a" . str_repeat($line, 1_000_000) . "b'"),
+			Helpers::dumpSql(new SqlLiteral("SELECT 'a" . str_repeat($line, 1_000_000) . "b'")),
 		);
 	}
 });

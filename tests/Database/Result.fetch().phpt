@@ -126,6 +126,6 @@ test('error of a later row is reported like an error of the query', function () 
 		fn() => $connection->query($sql, 1)->fetchAll(),
 		Nette\Database\DriverException::class,
 	);
-	Assert::same($sql, $e->getQueryString());
-	Assert::same([1], $e->getParameters());
+	Assert::same($sql, $e->getQuery()->getSql());
+	Assert::same([1], $e->getQuery()->getParameters());
 });

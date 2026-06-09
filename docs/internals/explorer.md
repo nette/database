@@ -146,13 +146,24 @@ by-ref array), so a mutation from one clone is seen by all clones of the same re
 
 ## insert() & insertMany()
 
-`Selection::insert(iterable)`: a **single associative row** collects the PK from the
-data (an autoincrement part filled from `getInsertId`) and **re-fetches the row
-eagerly** (`SELECT *` by PK) to return an `ActiveRow` — so a single insert always
-costs a second query. Two fallbacks return early instead — a single-column PK without
-autoincrement absent from the data → int, a composite PK without autoincrement with a
-part missing → the original `$data` array. A **list or a Selection** is routed to
+`Selection::insert(iterable)`: a **single associative row** returns an `ActiveRow`
+(or `null` when the row can't be identified); a **list or a Selection** is routed to
 `insertMany()`, and doing that through `insert()` is **deprecated**.
+
+The row is **lazy** — it knows only its PK and fetches the rest on first access — when
+**every part of the PK is an integer** (an autoincrement part is filled from
+`getInsertId`, a canonical numeric string for an integer column is cast). Only then is
+the key known to be what the database holds; any other key (a string, an enum, a
+literal, `'003'`) may be stored in a different form, so the row is **fetched at once**
+by it. A PK-less table, an incomplete PK or a row that fetch does not find returns
+`null` (+ `clearReferencingCache()`). A returned row is also registered into
+`rows`/`data` if the Selection was already executed.
+
+The lazy state is a flag set through `ActiveRow::deferFetch()`, not a constructor
+argument, so row classes with their own constructor and `createActiveRow()` overrides
+keep working. `accessColumn()` completes the row on the first read of a non-PK column,
+`update()` completes it before updating, and a row that no longer exists throws
+`InvalidStateException` on every such attempt.
 
 `insertMany(iterable)` owns the bulk logic and always returns an int. Three details
 are not obvious from the signature:
@@ -167,10 +178,6 @@ are not obvious from the signature:
   single associative row;
 - a single associative row is **rejected up front** rather than inserted, so the
   mistake surfaces before the write.
-
-All the early-return branches above (int / array) call `clearReferencingCache()`; a
-returned row is also registered into `rows`/`data` if the Selection was already
-executed.
 
 `GroupedSelection` overrides both: `insert()` assigns the grouping column to a single
 row, `insertMany()` to every row of the list — on a **clone** of each `Row`, never on

@@ -150,16 +150,28 @@ a selection narrowed after loading would go on returning the rows of the origina
 
 ## insert() & insertMany()
 
-`Selection::insert(iterable)`: a **single associative row** collects the PK from the
-data (an autoincrement part filled from `getInsertId`; a sequence knows nothing of a
-key given in the data, so there the given one is used instead) and **re-fetches the row
-eagerly** (`SELECT *` by PK) to return an `ActiveRow` — so a single insert always
-costs a second query. It cannot use `wherePrimary()`, which refuses a composite key
-without the part filled in by a default value of the database. Two fallbacks return
-early instead — a single-column PK without autoincrement absent from the data → int,
-a composite PK without autoincrement with a part missing → the original `$data` array.
-A **list or a Selection** is routed to `insertMany()`, and doing that through `insert()`
-is **deprecated**.
+`Selection::insert(iterable)`: a **single associative row** returns an `ActiveRow`
+(or `null` when the row can't be identified); a **list or a Selection** is routed to
+`insertMany()`, and doing that through `insert()` is **deprecated**.
+
+The row is **lazy** — it knows only its PK and fetches the rest on first access — when
+**every part of the PK is an integer** (an autoincrement part is filled from
+`getInsertId`, a canonical numeric string for an integer column is cast). A sequence knows
+nothing of a key given in the data, so there the given one is used instead. Only then is
+the key known to be what the database holds; any other key (a string, an enum, a
+literal, `'003'`) may be stored in a different form, so the row is **fetched at once**
+by it. A PK-less table, an incomplete PK or a row that fetch does not find returns
+`null` (+ `clearReferencingCache()`). A returned row is also registered into
+`rows`/`data` if the Selection was already executed, and takes it for its table; otherwise
+`delete()` of the row would leave it listed and a lazy one could not be read any more.
+
+The lazy state is set through `ActiveRow::deferFetch()`, not a constructor argument, so
+row classes with their own constructor and `createActiveRow()` overrides keep working. The
+row remembers there the selection that fetches the rest; **`$table` is not it**, because a
+group sharing its rows replaces it by itself (`setTable()`) and holds only the incomplete
+row. `accessColumn()` completes the row on the first read of a non-PK column,
+`update()` completes it before updating, and a row that no longer exists throws
+`InvalidStateException` on every such attempt.
 
 `insertMany(iterable)` owns the bulk logic and always returns an int. Three details
 are not obvious from the signature:
@@ -174,10 +186,6 @@ are not obvious from the signature:
   single associative row;
 - a single associative row is **rejected up front** rather than inserted, so the
   mistake surfaces before the write.
-
-All the early-return branches above (int / array) call `clearReferencingCache()`; a
-returned row is also registered into `rows`/`data` if the Selection was already
-executed.
 
 `GroupedSelection` overrides both: `insert()` assigns the grouping column to a single
 row, `insertMany()` to every row of the list — on a **clone** of each `Row`, never on
@@ -231,9 +239,7 @@ then **re-fetches `SELECT *`** into `$this->data` (returns whether it changed).
    grouped clones (it would corrupt another clone's hash computation).
 5. **`select('*')` disables the optimization** — which is why `insert()` re-fetches
    with `select('*')` (to avoid a cache-narrowed row and to avoid dirtying the cache).
-6. **`offsetSet` on Selection writes only `rows`, not `data`** (asymmetry vs
-   `offsetUnset`) — latent fragility.
-7. **refCache invalidation.** All "no identifiable row" insert branches call
+6. **refCache invalidation.** All "no identifiable row" insert branches call
    `clearReferencingCache()`; a successful insert does not (it adds the row to `rows`
    in place).
 
@@ -259,10 +265,9 @@ total** regardless of row count. (Backward `related()` works analogously via
 ```php
 $row = $explorer->table('book')->insert([   // INSERT ...                          (query 1)
     'title' => 'Foo', 'author_id' => 1,
-]);                                         // then SELECT * WHERE id = ?          (query 2)
-                                            //   the PK comes from getInsertId()
-$id = $row->id;                             // the row is already complete → no further query
-echo $row->title;
+]);
+$id = $row->id;                             // the PK comes from getInsertId() → no further query
+echo $row->title;                           // completes the row: SELECT * WHERE id = ?  (query 2)
 ```
 
 **C) SELECT narrowing across requests (with cache):**

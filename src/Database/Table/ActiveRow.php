@@ -20,6 +20,9 @@ class ActiveRow implements \IteratorAggregate, IRow
 {
 	private bool $dataRefreshed = false;
 
+	/** @var ?Selection<ActiveRow> fetches the rest of a row that holds only its primary key; setTable() does not replace it */
+	private ?Selection $deferredFetch = null;
+
 
 	public function __construct(
 		/** @var array<string, mixed> */
@@ -27,6 +30,16 @@ class ActiveRow implements \IteratorAggregate, IRow
 		/** @var Selection<ActiveRow> */
 		private Selection $table,
 	) {
+	}
+
+
+	/**
+	 * Marks the row as holding only its primary key; the other columns are fetched on first access.
+	 * @internal
+	 */
+	public function deferFetch(): void
+	{
+		$this->deferredFetch = $this->table;
 	}
 
 
@@ -155,6 +168,10 @@ class ActiveRow implements \IteratorAggregate, IRow
 	 */
 	public function update(iterable $data): bool
 	{
+		if ($this->deferredFetch) {
+			$this->completeData();
+		}
+
 		$data = iterator_to_array($data);
 
 		$primary = $this->getPrimary();
@@ -295,6 +312,10 @@ class ActiveRow implements \IteratorAggregate, IRow
 	/** @internal */
 	public function accessColumn(?string $key, bool $selectColumn = true): bool
 	{
+		if ($this->deferredFetch && ($key === null || !array_key_exists($key, $this->data))) {
+			$this->completeData();
+		}
+
 		if ($this->table->accessColumn($key, $selectColumn) && !$this->dataRefreshed) {
 			if (!isset($this->table[$this->getSignature()])) {
 				throw new Nette\InvalidStateException("Database refetch failed; row with signature '{$this->getSignature()}' does not exist!");
@@ -317,5 +338,23 @@ class ActiveRow implements \IteratorAggregate, IRow
 	protected function removeAccessColumn(string $key): void
 	{
 		$this->table->removeAccessColumn($key);
+	}
+
+
+	/**
+	 * Loads the full row by primary key. Used by rows returned from insert(), which initially
+	 * hold only the primary key, to fetch the remaining columns on first access.
+	 */
+	private function completeData(): void
+	{
+		$signature = $this->getSignature();
+		$full = $this->deferredFetch[$signature]
+			?? throw new Nette\InvalidStateException("Database refetch failed; row with signature '$signature' does not exist!");
+		$this->data = $full->data;
+
+		// become the canonical row of the selection, so later table-level operations (e.g. referenced-table
+		// resolution after update()) see this instance and its data instead of the just-fetched duplicate
+		$this->table[$signature] = $this;
+		$this->deferredFetch = null;
 	}
 }

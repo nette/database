@@ -9,7 +9,7 @@ namespace Nette\Database\Table;
 
 use Nette;
 use Nette\Database\{Conventions, Explorer};
-use function count, func_num_args, is_array, is_int;
+use function count, func_num_args, is_array, is_int, is_string;
 
 
 /**
@@ -825,13 +825,14 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 
 
 	/**
-	 * Inserts one or more rows into the table.
-	 * A single associative array inserts one row and returns the inserted ActiveRow;
+	 * Inserts a single row into the table and returns the inserted ActiveRow, or null when the
+	 * inserted row cannot be identified by its primary key. A row with an integer primary key
+	 * is loaded lazily: it holds only the key and fetches the remaining columns on first access.
 	 * Passing a list of rows or a Selection is deprecated, use insertMany() instead.
 	 * @param  iterable<string, mixed>|list<array<string, mixed>>|Selection<ActiveRow>  $data
-	 * @return ($data is non-empty-list<mixed>|Selection<ActiveRow> ? int : T|array<mixed>|int)
+	 * @return ($data is non-empty-list<mixed>|Selection<ActiveRow> ? int : T|null)
 	 */
-	public function insert(iterable $data): ActiveRow|array|int
+	public function insert(iterable $data): ActiveRow|int|null
 	{
 		if ($data instanceof self) {
 			trigger_error(__METHOD__ . '() with a Selection is deprecated, use insertMany() instead.', E_USER_DEPRECATED);
@@ -849,67 +850,66 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 		$primarySequenceName = $this->getPrimarySequence();
 		$primaryAutoincrementKey = $this->explorer->getStructure()->getPrimaryAutoincrementKey($this->name);
 
-		$return = $this->explorer->query($this->sqlBuilder->buildInsertQuery() . ' ?values', $data);
+		$this->explorer->query($this->sqlBuilder->buildInsertQuery() . ' ?values', $data);
 
 		$this->loadRefCache();
 
 		if ($this->primary === null) {
 			$this->clearReferencingCache();
-			return $return->getRowCount()
-				?? throw new Nette\InvalidStateException('Cannot determine the number of affected rows.');
+			return null; // a table without a primary key has no identifiable row
 		}
 
+		// collect the primary key of the inserted row to load it back as an ActiveRow
+		$primaryColumns = (array) $this->primary;
 		$primaryKey = [];
-		foreach ((array) $this->primary as $key) {
-			if (isset($data[$key])) {
-				$primaryKey[$key] = $data[$key];
+		foreach ($primaryColumns as $column) {
+			if (isset($data[$column])) {
+				$primaryKey[$column] = $data[$column];
 			}
 		}
 
-		// First check sequence, it does not know a key given in the data
-		if (!empty($primarySequenceName) && $primaryAutoincrementKey) {
+		if ($primaryAutoincrementKey) {
 			$given = $primaryKey[$primaryAutoincrementKey] ?? null;
-			if ($given === null || $given instanceof Nette\Database\SqlLiteral) {
+			if (!$primarySequenceName) {
+				$primaryKey[$primaryAutoincrementKey] = $this->explorer->getInsertId();
+
+			} elseif ($given === null || $given instanceof Nette\Database\SqlLiteral) { // a sequence does not know a key given in the data
 				$primaryKey[$primaryAutoincrementKey] = $this->explorer->getInsertId(
 					$this->explorer->getConnection()->getDriver()->delimite($primarySequenceName),
 				);
 			}
+		}
 
-		// Autoincrement primary without sequence
-		} elseif ($primaryAutoincrementKey) {
-			$primaryKey[$primaryAutoincrementKey] = $this->explorer->getInsertId($primarySequenceName);
-
-		// Multi column primary without autoincrement
-		} elseif (is_array($this->primary)) {
-			foreach ($this->primary as $key) {
-				if (!isset($data[$key])) {
-					$this->clearReferencingCache();
-					return $data;
-				}
-			}
-
-		// Primary without autoincrement, try get primary from inserting data
-		} elseif ($this->primary && isset($data[$this->primary])) {
-			$primaryKey = $data[$this->primary];
-
-		// If primaryKey cannot be prepared, return inserted rows count
-		} else {
+		if (count($primaryKey) !== count($primaryColumns)) {
 			$this->clearReferencingCache();
-			return $return->getRowCount()
-				?? throw new Nette\InvalidStateException('Cannot determine the number of affected rows.');
+			return null; // the inserted row cannot be identified by its primary key
 		}
 
-		$selection = $this->createSelectionInstance()->select('*');
-		if (is_array($primaryKey)) { // may lack a column filled in by the database
-			$selection->where($primaryKey);
-		} else {
-			$selection->wherePrimary($primaryKey);
-		}
+		$selection = $this->createSelectionInstance($this->name)
+			->select('*')
+			->wherePrimary($primaryKey);
 
-		/** @phpstan-var T $row */
-		$row = $selection->fetch() ?? throw new Nette\ShouldNotHappenException;
+		$types = array_column($this->explorer->getStructure()->getColumns($this->name), 'nativetype', 'name');
+		$isInteger = fn($value, $column) => (is_int($value) || (is_string($value) && (string) (int) $value === $value))
+			&& Nette\Database\Helpers::detectType($types[$column] ?? '') === Nette\Database\IStructure::FIELD_INTEGER;
+
+		if (array_all($primaryKey, $isInteger)) {
+			// the key is what the database holds, so the remaining columns can wait for the first access
+			/** @phpstan-var T $row */
+			$row = $this->explorer->createActiveRow(array_map(intval(...), $primaryKey), $selection);
+			$row->deferFetch();
+
+		} else { // any other key may be stored in a different form
+			/** @phpstan-var ?T $row */
+			$row = $selection->fetch();
+			if (!$row) {
+				$this->clearReferencingCache();
+				return null;
+			}
+		}
 
 		if ($this->rows !== null) {
+			$row->setTable($this); // delete() of the row has to remove it from here
 			if ($signature = $row->getSignature(throw: false)) {
 				$this->rows[$signature] = $row;
 				$this->data[$signature] = $row;
@@ -1066,6 +1066,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 		/** @var ?GroupedSelection<ActiveRow> $prototype */
 		$prototype = &$this->refCache['referencingPrototype'][$this->getSpecificCacheKey()]["$table.$column"];
 		if (!$prototype) {
+			$this->execute(); // the selection may not be executed yet, e.g. when the row comes lazily from insert()
 			$prototype = $this->createGroupedSelectionInstance($table, $column);
 			$prototype->where("$table.$column", array_keys((array) $this->rows));
 			$prototype->getSpecificCacheKey();
@@ -1133,7 +1134,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 	public function offsetSet($key, $value): void
 	{
 		$this->execute();
-		$this->rows[$key] = $value;
+		$this->rows[$key] = $this->data[$key] = $value;
 	}
 
 

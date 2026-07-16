@@ -17,6 +17,9 @@ use function count, is_array, strlen;
  */
 class SqlBuilder
 {
+	/** makes a pattern skip quoted strings and identifiers */
+	private const SkipQuoted = '(?:\'[^\']*+\'|"[^"]*+"|`[^`]*+`)(*SKIP)(*FAIL)|';
+
 	protected readonly Conventions $conventions;
 	protected readonly string $delimitedTable;
 
@@ -931,12 +934,13 @@ class SqlBuilder
 
 
 	/**
-	 * Delimits lowercase identifiers in a SQL fragment while leaving uppercase keywords untouched.
+	 * Delimits lowercase identifiers in a SQL fragment while leaving uppercase keywords and anything quoted untouched.
+	 * A quote escaped with a backslash (\') is not recognized.
 	 */
 	protected function tryDelimite(string $s): string
 	{
 		return preg_replace_callback(
-			'#(?<=[^\w`"\[?:]|^)[a-z_][a-z0-9_]*(?=[^\w`"(\]]|$)#Di',
+			'#' . self::SkipQuoted . '(?<=[^\w`"\[?:]|^)[a-z_][a-z0-9_]*(?=[^\w`"(\]]|$)#Di',
 			fn(array $m): string => strtoupper($m[0]) === $m[0]
 				? $m[0]
 				: $this->driver->delimite($m[0]),

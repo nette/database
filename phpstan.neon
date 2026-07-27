@@ -46,6 +46,12 @@ parameters:
 			count: 4
 			path: src/Database/Reflection/Table.php
 
+		# Uninitialized Structure::$structure means that it has to be loaded, so a refused one is unset
+		-
+			identifier: unset.possiblyHookedProperty
+			count: 1
+			path: src/Database/Structure.php
+
 		# Deprecated interfaces without generic types
 		-
 			identifier: missingType.generics

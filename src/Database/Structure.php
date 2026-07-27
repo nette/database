@@ -16,6 +16,9 @@ use function count, is_array, strlen;
  */
 class Structure implements IStructure
 {
+	/** @var array<callable(self): void>  Occurs after the structure is rebuilt, before it is cached; a failure prevents caching */
+	public array $onRebuild = [];
+
 	protected readonly Nette\Caching\Cache $cache;
 
 	/** @var array{tables: list<array{name: string, fullName?: string, view: bool}>, columns: array<string, list<array<string, mixed>>>, primary: array<string, string|list<string>|null>, aliases: array<string, string>, hasMany: array<string, array<string, list<string>>>, belongsTo: array<string, array<string, string>>} */
@@ -143,8 +146,7 @@ class Structure implements IStructure
 	 */
 	public function rebuild(): void
 	{
-		$this->structure = $this->loadStructure();
-		$this->cache->save('structure', $this->structure);
+		$this->cache->save('structure', $this->buildStructure());
 	}
 
 
@@ -166,7 +168,26 @@ class Structure implements IStructure
 			return;
 		}
 
-		$this->structure = $this->cache->load('structure', $this->loadStructure(...));
+		$this->structure = $this->cache->load('structure', $this->buildStructure(...));
+	}
+
+
+	/**
+	 * Loads the structure and calls the onRebuild handlers. When any of them fails, the structure is neither
+	 * cached nor kept for the next use.
+	 * @return array<string, mixed>
+	 */
+	private function buildStructure(): array
+	{
+		$this->structure = $this->loadStructure();
+		try {
+			Nette\Utils\Arrays::invoke($this->onRebuild, $this);
+		} catch (\Throwable $e) {
+			unset($this->structure);
+			throw $e;
+		}
+
+		return $this->structure;
 	}
 
 

@@ -141,7 +141,8 @@ class Explorer
 	 * of every table, so that each column stays addressable: a column whose property name
 	 * translates back to a different column (e.g. a camelCase column under camelCase
 	 * mapping, or two columns sharing one property name) would be silently unreachable
-	 * and toArray() would list a key that cannot be read. Attached to Structure::$onRebuild,
+	 * and toArray() would list a key that cannot be read. A column name has to translate to
+	 * itself, otherwise it would lead to another column. Attached to Structure::$onRebuild,
 	 * so it runs only when the structure cache is being (re)built; a failure prevents
 	 * caching, so every subsequent request repeats the rebuild and fails loudly again.
 	 * @internal
@@ -158,7 +159,15 @@ class Explorer
 				$property = $this->entityMapping->getPropertyName($column['name']);
 				$back = $this->entityMapping->getColumnName($property);
 				if ($back !== $column['name']) {
-					throw new Nette\InvalidStateException("Column '$table.{$column['name']}' cannot be addressed through entity mapping: its property name '$property' translates back to column '$back'. Rename the column or adjust the mapping.");
+					$hint = preg_match('#_\d#', $column['name'])
+						? "An underscore directly before a digit has no camelCase form; map the column explicitly via the mapping's except option, or rename it."
+						: 'Rename the column or adjust the mapping.';
+					throw new Nette\InvalidStateException("Column '$table.{$column['name']}' cannot be addressed through entity mapping: its property name '$property' translates back to column '$back'. $hint");
+				}
+
+				$other = $this->entityMapping->getColumnName($column['name']);
+				if ($other !== $column['name']) {
+					throw new Nette\InvalidStateException("Column '$table.{$column['name']}' cannot be addressed through entity mapping: its name is taken for a property name and translates to column '$other'. Rename the property in the mapping.");
 				}
 			}
 		}

@@ -25,7 +25,8 @@ interface EntityMapping
 	function getPropertyName(string $name): string;
 
 	/**
-	 * Translates PHP property name to database column name. In dotted paths
+	 * Translates PHP property name to database column name; a column name must be
+	 * returned as it is, both are valid input everywhere. In dotted paths
 	 * (e.g. 'book.title' in WHERE/ORDER fragments) it is invoked only on the
 	 * last segment; preceding segments are treated as table/alias names and
 	 * left untouched.

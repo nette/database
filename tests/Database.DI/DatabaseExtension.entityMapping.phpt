@@ -27,7 +27,7 @@ function createContainer(string $neon, string $className): DI\Container
 
 function getEntityMapping(Explorer $explorer): ?Nette\Database\EntityMapping
 {
-	return new ReflectionProperty($explorer, 'entityMapping')->getValue($explorer);
+	return $explorer->getEntityMapping();
 }
 
 

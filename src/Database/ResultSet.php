@@ -67,7 +67,7 @@ class ResultSet implements \Iterator, IRowContainer
 	}
 
 
-	/** @deprecated */
+	#[\Deprecated(since: '3.1.4')]
 	public function getConnection(): Connection
 	{
 		return $this->connection;

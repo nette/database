@@ -55,7 +55,7 @@ parameters:
 		-
 			identifier: generics.interfaceConflict
 			count: 2
-			path: src/Database/ResultSet.php
+			path: src/Database/Result.php
 		-
 			identifier: generics.interfaceConflict
 			count: 3
@@ -78,7 +78,7 @@ parameters:
 			identifier: method.childReturnType
 			message: '#::current\(\) should be covariant#'
 			count: 1
-			path: src/Database/ResultSet.php
+			path: src/Database/Result.php
 		-
 			identifier: method.childReturnType
 			message: '#::current\(\) should be covariant#'
@@ -144,7 +144,7 @@ parameters:
 			identifier: return.type
 			message: '#fetchAssoc\(\) should return array<mixed>\|null but returns array<mixed>\|stdClass#'
 			count: 1
-			path: src/Database/ResultSet.php
+			path: src/Database/Result.php
 
 		# structure array shape is built dynamically and re-loaded from cache
 		-

@@ -24,7 +24,6 @@ interface Conventions
 	/**
 	 * Returns the referencing table name and referencing column for a has-many relationship.
 	 * Example: (author, book) returns [book, author_id]
-	 *
 	 * @return ?array{string, string}
 	 * @throws AmbiguousReferenceKeyException
 	 */
@@ -35,7 +34,6 @@ interface Conventions
 	 * Example:
 	 *     (book, author)      returns [author, author_id]
 	 *     (book, translator)  returns [author, translator_id]
-	 *
 	 * @return ?array{string, string}
 	 */
 	function getBelongsToReference(string $table, string $key): ?array;

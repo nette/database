@@ -2,7 +2,6 @@
 
 /**
  * Test: Nette\Database\Table: Fetch assoc.
- *
  * @dataProvider? ../databases.ini
  */
 

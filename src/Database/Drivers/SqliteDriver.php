@@ -8,7 +8,7 @@
 namespace Nette\Database\Drivers;
 
 use Nette;
-use function in_array;
+use function count, in_array;
 
 
 /**
@@ -157,25 +157,27 @@ class SqliteDriver implements Nette\Database\Driver
 		$pragma = version_compare($this->connection->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION), '3.26', '>=')
 			? 'table_xinfo' // lists generated columns too
 			: 'table_info';
-		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table);
-		while ($row = $rows->fetch()) {
+		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table)->fetchAll();
+
+		// the only primary key column declared as INTEGER is an alias of rowid, which the database fills in
+		$rowid = $createSql && !preg_match('#\)[^)]*\bWITHOUT\s+ROWID\b[^)]*$#i', $createSql['sql'])
+			&& count(array_filter($rows, fn($row) => $row['pk'] > 0)) === 1;
+
+		foreach ($rows as $row) {
 			if (($row['hidden'] ?? 0) === 1) { // hidden column of a virtual table
 				continue;
 			}
 
-			$column = $row['name'];
-			$q = preg_quote($column, '/');
-			$pattern = "/(\"$q\"|`$q`|\\[$q]|\\b$q)\\s+[^,]+\\s+PRIMARY\\s+KEY\\s+AUTOINCREMENT/Ui";
 			$typeInfo = Nette\Database\Helpers::parseColumnType($row['type']);
 			$columns[] = [
-				'name' => $column,
+				'name' => $row['name'],
 				'table' => $table,
 				'nativetype' => strtoupper($typeInfo['type'] ?? 'BLOB'),
 				'size' => $typeInfo['size'],
 				'scale' => $typeInfo['scale'],
 				'nullable' => $row['notnull'] === 0,
 				'default' => $row['dflt_value'],
-				'autoincrement' => $createSql && preg_match($pattern, $createSql['sql']),
+				'autoincrement' => $rowid && $row['pk'] > 0 && strcasecmp($row['type'], 'INTEGER') === 0,
 				'primary' => $row['pk'] > 0,
 				'comment' => null,
 				'vendor' => (array) $row,

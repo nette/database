@@ -29,3 +29,40 @@ test('a column name with regex meta-characters does not break the detection', fu
 	Assert::false($autoincrement['price(usd)']);
 	Assert::true($autoincrement['id']);
 });
+
+
+test('INTEGER PRIMARY KEY without AUTOINCREMENT is an alias of rowid', function () use ($connection, $driver) {
+	$connection->query('CREATE TABLE ai_rowid (id integer PRIMARY KEY, name TEXT)');
+
+	$autoincrement = array_column($driver->getColumns('ai_rowid'), 'autoincrement', 'name');
+	Assert::true($autoincrement['id']);
+	Assert::false($autoincrement['name']);
+});
+
+
+test('primary keys that are no alias of rowid are not flagged', function () use ($connection, $driver) {
+	$connection->query('CREATE TABLE ai_int (id INT PRIMARY KEY)');
+	$connection->query('CREATE TABLE ai_without (id INTEGER PRIMARY KEY) WITHOUT ROWID');
+	$connection->query('CREATE TABLE ai_composite (a INTEGER, b INTEGER, PRIMARY KEY (a, b))');
+
+	Assert::false($driver->getColumns('ai_int')[0]['autoincrement']);
+	Assert::false($driver->getColumns('ai_without')[0]['autoincrement']);
+	Assert::same([false, false], array_column($driver->getColumns('ai_composite'), 'autoincrement'));
+});
+
+
+test('insert() into a rowid table returns the inserted row', function () use ($connection) {
+	$connection->query('CREATE TABLE ai_insert (id INTEGER PRIMARY KEY, name TEXT)');
+	$storage = new Nette\Caching\Storages\MemoryStorage;
+	$structure = new Nette\Database\Structure($connection, $storage);
+	$explorer = new Nette\Database\Explorer(
+		$connection,
+		$structure,
+		new Nette\Database\Conventions\DiscoveredConventions($structure),
+		$storage,
+	);
+
+	$row = $explorer->table('ai_insert')->insert(['name' => 'first']);
+	Assert::same(1, $row->id);
+	Assert::same('first', $row->name);
+});

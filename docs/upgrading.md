@@ -1,5 +1,22 @@
 # Upgrading nette/database
 
+## 3.3.0
+
+- **Deprecated** `Nette\Database\Helpers::createDebugPanel()` (silently deprecated since 3.1.2): use `Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize()`; using the old name triggers E_USER_DEPRECATED (7318ec87)
+- **Deprecated** `Nette\Database\Helpers::initializeTracy()` (silently deprecated since 3.1.5): use `Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize()`; using the old name triggers E_USER_DEPRECATED (7318ec87)
+- **Deprecated** passing a list of rows or a `Nette\Database\Table\Selection` to `Nette\Database\Table\Selection::insert()`: use `Nette\Database\Table\Selection::insertMany()`, which takes the same data and returns the number of affected rows; using the old form triggers E_USER_DEPRECATED (88bc981b)
+- **Deprecated** passing a list of rows or a `Nette\Database\Table\Selection` to `Nette\Database\Table\GroupedSelection::insert()`: use `Nette\Database\Table\GroupedSelection::insertMany()`, which takes the same data and returns the number of affected rows; using the old form triggers E_USER_DEPRECATED (88bc981b)
+- **Signature** `Nette\Bridges\DatabaseTracy\ConnectionPanel::__construct()`: the `$blueScreen` parameter was removed; drop the second argument (fab0a5c6)
+- **Signature** `Nette\Database\Driver::getColumns()`: every returned column must contain the `scale` key (`?int`); affects custom implementations (c6918741)
+- **Signature** `Nette\Database\Table\Selection::insert()` returns `ActiveRow|int|null` instead of `ActiveRow|array|int`; a single row that cannot be identified by its primary key (a table without one, a composite key missing a part) yields `null`; previously the number of affected rows or the input array was returned (be2259ae)
+- **Signature** `Nette\Database\Table\GroupedSelection::insert()` returns `ActiveRow|int|null` instead of `ActiveRow|array|int`; a single row that cannot be identified by its primary key yields `null`; previously the number of affected rows or the input array was returned (be2259ae)
+- **Changed** `Nette\Database\Table\Selection::insert()` returns, for a row with an integer primary key, a `Nette\Database\Table\ActiveRow` holding only the key, which fetches the other columns on first access; previously the whole row was fetched right after the insert (be2259ae)
+- **Changed** `Nette\Database\Table\GroupedSelection::aggregation()` and so `min()`, `max()` and `sum()` return `null` for a group without rows; previously `0`; `count()` still returns `0` (41b8df58)
+- **Changed** `Nette\Database\ResultSet::fetch()` consumes the row, so a following `fetchAll()` or `foreach` starts with the next one; previously the row taken by `fetch()` was handed out again by the iterator (0d124493)
+- **Changed** the `?values` placeholder of a multi-insert triggers E_USER_WARNING for a row missing a column of the first row or having a column the first row lacks; previously the missing value was filled with NULL and the extra column silently dropped (2eead29b)
+- **Changed** `Nette\Database\Drivers\SqliteDriver::getColumns()` also lists generated columns on SQLite 3.26+; previously they were omitted (5ab81878)
+- **Changed** `Nette\Database\Drivers\SqliteDriver::getColumns()` reports a sole `INTEGER PRIMARY KEY` column as `autoincrement` also without the `AUTOINCREMENT` keyword, so `Nette\Database\Table\Selection::insert()` into such a table returns the inserted row; previously the number of inserted rows (97217a52)
+
 ## 3.2.10
 
 - **Renamed** the `length` key in the result of `Nette\Database\Helpers::parseColumnType()` → `size`; the old name was removed (5e04db8f)

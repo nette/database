@@ -143,40 +143,32 @@ class SqliteDriver implements Nette\Database\Driver
 
 	public function getColumns(string $table): array
 	{
-		$createSql = $this->connection->query(<<<'X'
-			SELECT sql
-			FROM sqlite_master
-			WHERE type = 'table' AND name = ?
-			UNION ALL
-			SELECT sql
-			FROM sqlite_temp_master
-			WHERE type = 'table' AND name = ?
-			X, $table, $table)->fetch();
-
 		$columns = [];
 		$pragma = version_compare($this->connection->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION), '3.26', '>=')
 			? 'table_xinfo' // lists generated columns too
 			: 'table_info';
-		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table);
-		while ($row = $rows->fetch()) {
+		$rows = $this->connection->query("PRAGMA $pragma(?name)", $table)->fetchAll();
+
+		// a primary key without an index of its own is an alias of rowid, which the database fills in
+		$indexes = $this->connection->query('PRAGMA index_list(?name)', $table)->fetchAll();
+		$rowid = !array_filter($indexes, fn($index) => ($index['origin'] ?? null) === 'pk');
+
+		foreach ($rows as $row) {
 			if (($row['hidden'] ?? 0) === 1) { // hidden column of a virtual table
 				continue;
 			}
 
-			$column = $row['name'];
-			$q = preg_quote($column, '/');
-			$pattern = "/(\"$q\"|`$q`|\\[$q]|\\b$q)\\s+[^,]+\\s+PRIMARY\\s+KEY\\s+AUTOINCREMENT/Ui";
 			$type = preg_replace('# GENERATED ALWAYS$#iD', '', $row['type']); // older SQLite counts it to the type
 			$typeInfo = Nette\Database\Helpers::parseColumnType($type);
 			$columns[] = [
-				'name' => $column,
+				'name' => $row['name'],
 				'table' => $table,
 				'nativetype' => strtoupper($typeInfo['type'] ?? 'BLOB'),
 				'size' => $typeInfo['size'],
 				'scale' => $typeInfo['scale'],
 				'nullable' => $row['notnull'] === 0,
 				'default' => $row['dflt_value'],
-				'autoincrement' => $createSql && preg_match($pattern, $createSql['sql']),
+				'autoincrement' => $rowid && $row['pk'] > 0,
 				'primary' => $row['pk'] > 0,
 				'comment' => null,
 				'vendor' => (array) $row,

@@ -8,7 +8,7 @@
 namespace Nette\Database\Table;
 
 use Nette;
-use Nette\Database\{Conventions, Driver, Explorer, IStructure, SqlLiteral};
+use Nette\Database\{Conventions, Driver, Drivers, Explorer, IStructure, SqlLiteral};
 use function count, is_array, strlen;
 
 
@@ -111,12 +111,46 @@ class SqlBuilder
 
 	public function buildDeleteQuery(): string
 	{
-		$query = "DELETE FROM {$this->delimitedTable}" . $this->tryDelimite($this->buildConditions());
+		$query = "DELETE FROM {$this->delimitedTable}";
+		$queryCondition = $this->buildConditions();
+		$joins = [];
+		$finalJoinConditions = $this->parseJoinConditions($joins, $this->buildJoinConditions());
+		$this->parseJoins($joins, $queryCondition);
+
+		if ($joins) {
+			$primary = (array) $this->conventions->getPrimary($this->tableName);
+			if (!$primary) {
+				throw new Nette\NotSupportedException("Table '{$this->tableName}' has no primary key.");
+			}
+
+			// DISTINCT prevents MySQL from merging the derived table back into the DELETE.
+			$qualified = array_map(fn($col) => "{$this->delimitedTable}.$col", $primary);
+			$select = 'SELECT DISTINCT ' . implode(', ', $qualified)
+				. " FROM {$this->delimitedTable}"
+				. $this->buildQueryJoins($joins, $finalJoinConditions)
+				. $queryCondition;
+
+			if (
+				count($primary) > 1
+				&& ($this->driver instanceof Drivers\SqlsrvDriver || $this->driver instanceof Drivers\MsSqlDriver)
+			) {
+				// SQL Server does not support tuples in IN conditions.
+				$matches = array_map(fn($col) => "nette_delete.$col = {$this->delimitedTable}.$col", $primary);
+				$query .= " WHERE EXISTS (SELECT 1 FROM ($select) nette_delete WHERE " . implode(' AND ', $matches) . ')';
+			} else {
+				$columns = implode(', ', $primary);
+				$key = count($primary) === 1 ? $columns : "($columns)";
+				$query .= " WHERE $key IN (SELECT $columns FROM ($select) nette_delete)";
+			}
+		} else {
+			$query .= $queryCondition;
+		}
+
 		if ($this->limit !== null || $this->offset) {
 			$this->driver->applyLimit($query, $this->limit, $this->offset);
 		}
 
-		return $query;
+		return $this->tryDelimite($query);
 	}
 
 

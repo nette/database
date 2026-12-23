@@ -104,7 +104,7 @@ class SqlPreprocessor
 							'[^']*+'
 							|"[^"]*+"
 							|`[^`]*+`
-							|\?[a-z]*
+							|-?\?[a-z]*
 							|^\s*+(?:\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN)\b
 							|\b(?:SET|WHERE|HAVING|AND|OR|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?(?!\s*(?:[-=<>!+*/%|&^]|(?:IS|NOT|IN|LIKE|BETWEEN)\b)))
 							|\bBETWEEN\b|\bAND\s
@@ -133,7 +133,10 @@ class SqlPreprocessor
 	private function parsePart(array $match): string
 	{
 		$match = $match[0];
-		if (in_array($match[0], ["'", '"', '`', '/', '-'], true)) { // string, identifier or comment
+		if (str_starts_with($match, '-?')) { // the space prevents a negative number from starting a comment
+			return '- ' . $this->parsePart([substr($match, 1)]);
+
+		} elseif (in_array($match[0], ["'", '"', '`', '/', '-'], true)) { // string, identifier or comment
 			return $match;
 
 		} elseif (!str_contains($match, '?')) { // command

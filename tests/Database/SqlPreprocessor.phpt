@@ -574,6 +574,16 @@ test('list in place of a value is not a list of conditions', function () use ($p
 });
 
 
+test('negative number after a minus sign does not start a comment', function () use ($preprocessor) {
+	[$sql] = $preprocessor->process(['CALL proc(5-?, a-?)', -1, -2]);
+	Assert::same('CALL proc(5- -1, a- -2)', $sql);
+
+	[$sql, $params] = $preprocessor->process(['SELECT 5-?, 5-?list --?', -1, [-2]]);
+	Assert::same('SELECT 5- ?, 5- -2 --?', $sql);
+	Assert::same([-1], $params);
+});
+
+
 test('operator in a key cannot leave the assignment', function () use ($preprocessor) {
 	[$sql] = $preprocessor->process(['UPDATE author SET ?', ['a+=' => 1, 'b;=' => 2, "c'=" => 3]]);
 	Assert::same(reformat("UPDATE author SET [a]=[a] + ?, [b;=]=?, [c'=]=?"), $sql);

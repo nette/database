@@ -113,7 +113,7 @@ class SqlPreprocessor
 					'~
 						\'[^\']*+\'
 						|"[^"]*+"
-						|\?[a-z]*
+						|-?\?[a-z]*
 						|^\s*+(?:\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN)\b
 						|\b(?:SET|WHERE|HAVING|AND|OR|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?(?!\s*(?:[-=<>!+*/%|&^]|(?:IS|NOT|IN|LIKE|BETWEEN)\b)))
 						|\bBETWEEN\b|\bAND\s
@@ -136,7 +136,10 @@ class SqlPreprocessor
 	private function callback(array $m): string
 	{
 		$m = $m[0];
-		if ($m[0] === '?') { // placeholder
+		if (substr($m, 0, 2) === '-?') { // the space prevents a negative number from starting a comment
+			return '- ' . $this->callback([substr($m, 1)]);
+
+		} elseif ($m[0] === '?') { // placeholder
 			if ($this->counter >= count($this->params)) {
 				throw new Nette\InvalidArgumentException('There are more placeholders than passed parameters.');
 			}

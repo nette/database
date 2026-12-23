@@ -135,30 +135,6 @@ test('where with mixed operators and array parameter', function () use ($explore
 });
 
 
-test('throw exception for ambiguous SQL requiring parentheses', function () use ($explorer) {
-	$sqlBuilder = new SqlBuilder('book', $explorer);
-	$sqlBuilder->addWhere('id', []);
-	$sqlBuilder->addWhere('id NOT', []);
-	$sqlBuilder->addWhere('NOT (id ?)', []);
-
-	Assert::exception(
-		fn() => $sqlBuilder->addWhere('TRUE AND id', []),
-		Nette\InvalidArgumentException::class,
-		'Possible SQL query corruption. Add parentheses around operators.',
-	);
-
-	Assert::exception(
-		fn() => $sqlBuilder->addWhere('NOT id', []),
-		Nette\InvalidArgumentException::class,
-		'Possible SQL query corruption. Add parentheses around operators.',
-	);
-
-	Assert::same(
-		reformat('SELECT * FROM [book] WHERE ([id] IS NULL AND FALSE) AND ([id] IS NULL OR TRUE) AND (NOT ([id] IS NULL AND FALSE))'),
-		$sqlBuilder->buildSelectQuery(),
-	);
-});
-
 
 test('mix operators including LIKE and IN in where clause', function () use ($explorer) {
 	$sqlBuilder = new SqlBuilder('book', $explorer);
@@ -308,4 +284,30 @@ test('missing primary key triggers selection argument exception', function () us
 		LogicException::class,
 		"Table 'book_tag' does not have a primary key.",
 	);
+});
+
+
+test('empty array does not affect the conditions next to it', function () use ($explorer, $driverName) {
+	if ($driverName === 'sqlsrv') { // the generated SQL is not supported on SQL Server
+		return;
+	}
+
+	foreach ([ // books of the author 11 are 1 and 2
+		[['id', []], []],
+		[['id NOT', []], [1, 2, 3, 4]],
+		[['NOT id', []], [1, 2, 3, 4]],
+		[['NOT (id ?)', []], [1, 2, 3, 4]],
+		[['TRUE AND id', []], []],
+		[['author_id = ? AND id NOT (?)', 11, []], [1, 2]],
+		[['id NOT ? AND author_id = ?', [], 11], [1, 2]],
+		[['(LOWER(title) != ? AND author_id = ? AND id NOT (?))', 'x', 11, []], [1, 2]],
+		[['author_id = ? AND LOWER(title) NOT (?)', 11, []], [1, 2]],
+		[['author_id = ? AND NOT id IN (?)', 11, []], [1, 2]],
+		[['author_id = ? OR id IN (?)', 11, []], [1, 2]],
+		[['author_id = ? OR id NOT (?)', 11, []], [1, 2, 3, 4]],
+		[['id IN (?) OR author_id = ? AND id NOT (?)', [4], 11, []], [1, 2, 4]],
+	] as [$args, $expected]) {
+		$books = $explorer->table('book')->where(...$args)->order('id');
+		Assert::same($expected, array_keys($books->fetchPairs('id', 'title')), $books->getSql());
+	}
 });

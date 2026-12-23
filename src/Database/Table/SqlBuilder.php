@@ -486,17 +486,9 @@ class SqlBuilder
 
 				if ($arg !== null) {
 					if (!$arg) {
-						$hasBrackets = str_contains($condition, '(');
-						$hasOperators = preg_match('#AND|OR#', $condition);
-						$hasNot = str_contains($condition, 'NOT');
-						$hasPrefixNot = str_contains($match[2][0], 'NOT');
-						if (!$hasBrackets && ($hasOperators || ($hasNot && !$hasPrefixNot))) {
-							throw new Nette\InvalidArgumentException('Possible SQL query corruption. Add parentheses around operators.');
-						}
-
-						$replace = $hasPrefixNot
-							? 'IS NULL OR TRUE'
-							: 'IS NULL AND FALSE';
+						$replace = str_contains($match[2][0], 'NOT')
+							? 'IS NULL IS NOT NULL' // always true, binds tighter than AND, OR and NOT
+							: 'IS NULL IS NULL'; // always false
 						$arg = null;
 					} else {
 						$replace = $match[2][0] . '(?)';

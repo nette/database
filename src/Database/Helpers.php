@@ -248,9 +248,12 @@ class Helpers
 				$row[$key] = $value && $value !== 'f' && $value !== 'F';
 
 			} elseif ($type === IStructure::FIELD_DATETIME || $type === IStructure::FIELD_DATE) {
-				$row[$key] = str_starts_with($value, '0000-00')
-					? null
-					: new $dateTimeClass($value);
+				$row[$key] = match (true) {
+					str_starts_with($value, '0000-00') => null,
+					// infinity, a relative or zero part of a date, year above 9999 or BC would fail or become a different date
+					(bool) preg_match('#^(?:\D*$|\+|\d{4}-(?:00|\d\d-00)|\d{5,}-)|\sBC$#Di', $value) => $value,
+					default => new $dateTimeClass($value),
+				};
 
 			} elseif ($type === IStructure::FIELD_TIME) {
 				$row[$key] = (new $dateTimeClass($value))->setDate(1, 1, 1);

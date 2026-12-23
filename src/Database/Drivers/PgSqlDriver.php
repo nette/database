@@ -98,10 +98,7 @@ class PgSqlDriver implements Nette\Database\Driver
 
 	public function formatLike(string $value, int $pos): string
 	{
-		$bs = substr($this->connection->quote('\\'), 1, -1); // standard_conforming_strings = on/off
-		$value = substr($this->connection->quote($value), 1, -1);
-		$value = strtr($value, ['%' => $bs . '%', '_' => $bs . '_', '\\' => '\\\\']);
-		return ($pos <= 0 ? "'%" : "'") . $value . ($pos >= 0 ? "%'" : "'");
+		return $this->connection->quote(($pos <= 0 ? '%' : '') . addcslashes($value, '%_\\') . ($pos >= 0 ? '%' : ''));
 	}
 
 

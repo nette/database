@@ -1,6 +1,9 @@
 Nette Database
 ==============
 
+> [!WARNING]
+> Version 2.2 has reached its end of support. Please upgrade to the [latest version](https://github.com/nette/database).
+
 [![Downloads this Month](https://img.shields.io/packagist/dm/nette/database.svg)](https://packagist.org/packages/nette/database)
 [![Build Status](https://travis-ci.org/nette/database.svg?branch=v2.2)](https://travis-ci.org/nette/database)
 

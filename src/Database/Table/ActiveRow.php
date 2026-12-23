@@ -307,7 +307,12 @@ class ActiveRow implements \IteratorAggregate, IRow
 		}
 
 		$key ??= '';
-		return isset($this->data[$key]) || array_key_exists($key, $this->data);
+		$exists = isset($this->data[$key]) || array_key_exists($key, $this->data);
+		if (!$exists) {
+			$this->removeAccessColumn($key); // must not get to the next SELECT
+		}
+
+		return $exists;
 	}
 
 

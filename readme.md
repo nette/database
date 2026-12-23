@@ -1,6 +1,9 @@
 Nette Database
 ==============
 
+> [!WARNING]
+> Version 3.0 has reached its end of support. Please upgrade to the [latest version](https://github.com/nette/database).
+
 [![Downloads this Month](https://img.shields.io/packagist/dm/nette/database.svg)](https://packagist.org/packages/nette/database)
 [![Tests](https://github.com/nette/database/workflows/Tests/badge.svg?branch=v3.0)](https://github.com/nette/database/actions)
 [![Latest Stable Version](https://poser.pugx.org/nette/database/v/stable)](https://github.com/nette/database/releases)

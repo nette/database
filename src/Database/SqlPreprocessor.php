@@ -33,6 +33,9 @@ class SqlPreprocessor
 		'SET' => self::ModeSet,
 		'WHERE' => self::ModeAnd,
 		'HAVING' => self::ModeAnd,
+		'AND' => self::ModeAnd,
+		'OR' => self::ModeAnd,
+		',' => self::ModeSet,
 		'ORDER BY' => self::ModeOrder,
 		'GROUP BY' => self::ModeOrder,
 	];
@@ -56,8 +59,9 @@ class SqlPreprocessor
 	private int $counter;
 	private bool $useParams;
 
-	/** values|set|and|or|order|list|name */
+	/** values|set|and|or|order|list|name; only for the placeholder right after the command */
 	private ?string $arrayMode;
+	private bool $afterBetween;
 
 
 	public function __construct(
@@ -80,6 +84,7 @@ class SqlPreprocessor
 		$prev = -1;
 		$this->remaining = [];
 		$this->arrayMode = null;
+		$this->afterBetween = false;
 		$this->useParams = $useParams;
 		$res = [];
 
@@ -101,7 +106,9 @@ class SqlPreprocessor
 							|`[^`]*+`
 							|\?[a-z]*
 							|^\s*+(?:\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN)\b
-							|\b(?:SET|WHERE|HAVING|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?)
+							|\b(?:SET|WHERE|HAVING|AND|OR|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?(?!\s*(?:[-=<>!+*/%|&^]|(?:IS|NOT|IN|LIKE|BETWEEN)\b)))
+							|\bBETWEEN\b|\bAND\s
+							|,(?=\s*$)
 							|\bIN\s+(?:\?|\(\?\))
 							|/\*.*?\*/
 							|--[^\n]*
@@ -131,7 +138,8 @@ class SqlPreprocessor
 
 		} elseif (!str_contains($match, '?')) { // command
 			$command = ltrim(strtoupper($match), "\t\n\r (");
-			$this->arrayMode = self::CommandToMode[$command] ?? null;
+			$this->arrayMode = $this->afterBetween ? null : self::CommandToMode[$command] ?? null;
+			$this->afterBetween = $command === 'BETWEEN'; // its AND does not join conditions
 			$this->useParams = isset(self::ParametricCommands[$command]) || $this->useParams;
 			return $match;
 
@@ -150,15 +158,25 @@ class SqlPreprocessor
 
 	/**
 	 * Formats a value for use in SQL at a ? placeholder.
-	 * For arrays, the mode is taken from $mode or detected from the last SQL keyword before the placeholder.
+	 * For arrays, the mode is taken from $mode or from the SQL keyword right before the placeholder. An array anywhere
+	 * else may have come from a request in place of a string and its keys would become part of the SQL.
 	 */
 	private function formatParameter(mixed $value, ?string $mode = null): string
 	{
 		if ($value instanceof \Traversable && !$value instanceof \Stringable) {
 			$value = iterator_to_array($value);
 		}
-		if (is_array($value)) {
-			$mode ??= $this->arrayMode ?? self::ModeSet;
+
+		$arrayMode = $this->arrayMode;
+		if ($mode !== self::ModeName || $arrayMode !== self::ModeValues) { // INSERT INTO ?name ?
+			$this->arrayMode = null;
+		}
+
+		if ($mode === null && is_array($value)) {
+			$mode = $arrayMode ?? self::ModeSet; // the default is for lists of values
+			if (!$arrayMode && array_filter(array_keys($value), is_string(...))) {
+				throw new Nette\InvalidArgumentException('Array with string keys is expected only right after a keyword such as WHERE, AND or SET, use ?and, ?set or other mode if it is intended here.');
+			}
 		}
 
 		$check = fn($value, $type) => "is_$type"($value)
@@ -288,7 +306,7 @@ class SqlPreprocessor
 		foreach ($items as $k => $v) {
 			if (is_int($k)) { // value, value, ...
 				$res[] = $this->formatValue($v);
-			} elseif (str_ends_with($k, '=')) { // key+=value, key-=value, ...
+			} elseif (preg_match('~[-+*/%&|^]=$~D', $k)) { // key+=value, key-=value, ...
 				$col = $this->delimit(substr($k, 0, -2));
 				$res[] = $col . '=' . $col . ' ' . substr($k, -2, 1) . ' ' . $this->formatValue($v);
 			} else { // key=value, key=value, ...

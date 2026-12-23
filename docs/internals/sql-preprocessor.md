@@ -7,17 +7,22 @@ array means different SQL depending on where it appears.
 
 `process()` scans the SQL fragments with one regex, recognizing the leading command
 (`SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN`) and the keywords
-`SET|WHERE|HAVING|ORDER BY|GROUP BY|KEY UPDATE` **only when followed by end-of-string
+`SET|WHERE|HAVING|AND|OR|ORDER BY|GROUP BY|KEY UPDATE` **only when followed by end-of-string
 or `?`**. A matched keyword sets `$arrayMode` via `CommandToMode`:
 
 | context | mode | array becomes |
 |---|---|---|
 | `INSERT`/`REPLACE` | `ModeValues` | `(cols) VALUES (…)` |
 | `SET` / `KEY UPDATE` | `ModeSet` | `col = ?, …` |
-| `WHERE` / `HAVING` | `ModeAnd` | `col = ? AND …` |
+| `WHERE` / `HAVING` / `AND` / `OR` | `ModeAnd` | `col = ? AND …` |
 | `ORDER BY` / `GROUP BY` | `ModeOrder` | order list |
 
-An array parameter with no context and no explicit `?mode` **defaults to `ModeSet`**.
+**The mode belongs only to the placeholder right after the keyword.** An array with string
+keys at any other `?` is an exception: it may have come from a request in place of a string,
+and keys are identifiers and operators, that is SQL. For the same reason the mode is not set
+when an operator follows (`WHERE ? = x`) and after the `AND` of `BETWEEN`. An array without
+string keys is a list of values and may be anywhere.
+
 Explicit placeholders `?values`/`?set`/`?and`/`?or`/`?order`/`?list`/`?name` force a
 mode; `?name` quotes an identifier by splitting on `.` and delimiting each part with
 the driver.

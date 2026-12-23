@@ -32,3 +32,26 @@ test('', function () use ($explorer) {
 		"Table 'not_existing_table' does not exist.",
 	);
 });
+
+
+test('associative array is accepted only with the columns of the primary key', function () use ($explorer) {
+	Assert::same('1001 tipu a triku pro PHP', $explorer->table('book')->get(['id' => 1])->title);
+	Assert::same(21, $explorer->table('book_tag')->get(['tag_id' => 21, 'book_id' => 1])->tag_id);
+
+	$message = "Array passed as primary key of table 'book' must have exactly the keys id.";
+	foreach ([
+		[1 => '1=0) OR (1=1'],
+		['id = 1) OR (1' => '1'],
+		['title' => 'JUSH'],
+		['id' => '1', 'title' => 'JUSH'],
+	] as $key) {
+		Assert::exception(fn() => $explorer->table('book')->get($key), Nette\InvalidArgumentException::class, $message);
+		Assert::exception(fn() => $explorer->table('book')->wherePrimary($key), Nette\InvalidArgumentException::class, $message);
+	}
+
+	Assert::exception(
+		fn() => $explorer->table('book_tag')->get(['book_id' => 1]),
+		Nette\InvalidArgumentException::class,
+		"Array passed as primary key of table 'book_tag' must have exactly the keys book_id, tag_id.",
+	);
+});

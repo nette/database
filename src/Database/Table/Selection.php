@@ -291,7 +291,13 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 				}
 			}
 		} elseif (is_array($key) && !Nette\Utils\Arrays::isList($key)) { // key contains column names
+			$columns = (array) $this->getPrimary();
+			if (count($key) !== count($columns) || array_diff_key($key, array_flip($columns))) {
+				throw new Nette\InvalidArgumentException("Array passed as primary key of table '$this->name' must have exactly the keys " . implode(', ', $columns) . '.');
+			}
+
 			$this->where($key);
+
 		} else {
 			$primary = $this->getPrimary();
 			if (is_array($primary)) {
@@ -895,12 +901,15 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 				?? throw new Nette\InvalidStateException('Cannot determine the number of affected rows.');
 		}
 
+		$selection = $this->createSelectionInstance()->select('*');
+		if (is_array($primaryKey)) { // may lack a column filled in by the database
+			$selection->where($primaryKey);
+		} else {
+			$selection->wherePrimary($primaryKey);
+		}
+
 		/** @phpstan-var T $row */
-		$row = $this->createSelectionInstance()
-			->select('*')
-			->wherePrimary($primaryKey)
-			->fetch()
-			?? throw new Nette\ShouldNotHappenException;
+		$row = $selection->fetch() ?? throw new Nette\ShouldNotHappenException;
 
 		if ($this->rows !== null) {
 			if ($signature = $row->getSignature(throw: false)) {

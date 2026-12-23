@@ -37,6 +37,9 @@ class SqlPreprocessor
 		'SET' => self::ModeSet,
 		'WHERE' => self::ModeAnd,
 		'HAVING' => self::ModeAnd,
+		'AND' => self::ModeAnd,
+		'OR' => self::ModeAnd,
+		',' => self::ModeSet,
 		'ORDER BY' => self::ModeOrder,
 		'GROUP BY' => self::ModeOrder,
 	];
@@ -68,8 +71,11 @@ class SqlPreprocessor
 	/** @var bool */
 	private $useParams;
 
-	/** @var string|null values|set|and|order|items */
+	/** @var string|null values|set|and|order|items; only for the placeholder right after the command */
 	private $arrayMode;
+
+	/** @var bool */
+	private $afterBetween;
 
 
 	public function __construct(Connection $connection)
@@ -89,6 +95,7 @@ class SqlPreprocessor
 		$prev = -1;
 		$this->remaining = [];
 		$this->arrayMode = null;
+		$this->afterBetween = false;
 		$this->useParams = $useParams;
 		$res = [];
 
@@ -96,7 +103,7 @@ class SqlPreprocessor
 			$param = $params[$this->counter++];
 
 			if (($this->counter === 2 && count($params) === 2) || !is_scalar($param)) {
-				$res[] = $this->formatValue($param, self::ModeAuto);
+				$res[] = $this->formatParameter($param);
 
 			} elseif (is_string($param) && $this->counter > $prev + 1) {
 				$prev = $this->counter;
@@ -108,7 +115,9 @@ class SqlPreprocessor
 						|"[^"]*+"
 						|\?[a-z]*
 						|^\s*+(?:\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN)\b
-						|\b(?:SET|WHERE|HAVING|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?)
+						|\b(?:SET|WHERE|HAVING|AND|OR|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?(?!\s*(?:[-=<>!+*/%|&^]|(?:IS|NOT|IN|LIKE|BETWEEN)\b)))
+						|\bBETWEEN\b|\bAND\s
+						|,(?=\s*$)
 						|\bIN\s+(?:\?|\(\?\))
 						|/\*.*?\*/
 						|--[^\n]*
@@ -132,7 +141,7 @@ class SqlPreprocessor
 				throw new Nette\InvalidArgumentException('There are more placeholders than passed parameters.');
 			}
 
-			return $this->formatValue($this->params[$this->counter++], substr($m, 1) ?: self::ModeAuto);
+			return $this->formatParameter($this->params[$this->counter++], substr($m, 1) ?: self::ModeAuto);
 
 		} elseif ($m[0] === "'" || $m[0] === '"' || $m[0] === '/' || $m[0] === '-') { // string or comment
 			return $m;
@@ -147,10 +156,25 @@ class SqlPreprocessor
 
 		} else { // command
 			$cmd = ltrim(strtoupper($m), "\t\n\r (");
-			$this->arrayMode = self::ArrayModes[$cmd] ?? null;
+			$this->arrayMode = $this->afterBetween ? null : self::ArrayModes[$cmd] ?? null;
+			$this->afterBetween = $cmd === 'BETWEEN'; // its AND does not join conditions
 			$this->useParams = isset(self::ParametricCommands[$cmd]) || $this->useParams;
 			return $m;
 		}
+	}
+
+
+	/**
+	 * Formats a value at a placeholder. The mode detected from the command is only for the next one.
+	 */
+	private function formatParameter($value, string $mode = self::ModeAuto): string
+	{
+		$res = $this->formatValue($value, $mode);
+		if ($mode !== 'name' || $this->arrayMode !== self::ModeValues) { // INSERT INTO ?name ?
+			$this->arrayMode = null;
+		}
+
+		return $res;
 	}
 
 
@@ -217,7 +241,13 @@ class SqlPreprocessor
 		if ($mode && is_array($value)) {
 			$vx = $kx = [];
 			if ($mode === self::ModeAuto) {
-				$mode = $this->arrayMode ?? self::ModeSet;
+				$mode = $this->arrayMode ?? self::ModeSet; // the default is for lists of values
+				if (
+					!$this->arrayMode
+					&& array_filter(array_keys($value), 'is_string') // may come from a request in place of a string
+				) {
+					throw new Nette\InvalidArgumentException('Array with string keys is expected only right after a keyword such as WHERE, AND or SET, use ?and, ?set or other mode if it is intended here.');
+				}
 			}
 
 			if ($mode === self::ModeValues) { // (key, key, ...) VALUES (value, value, ...)
@@ -258,7 +288,7 @@ class SqlPreprocessor
 				foreach ($value as $k => $v) {
 					if (is_int($k)) { // value, value, ...
 						$vx[] = $this->formatValue($v);
-					} elseif (substr($k, -1) === '=') { // key+=value, key-=value, ...
+					} elseif (preg_match('~[-+*/%&|^]=$~D', $k)) { // key+=value, key-=value, ...
 						$k2 = $this->delimite(substr($k, 0, -2));
 						$vx[] = $k2 . '=' . $k2 . ' ' . substr($k, -2, 1) . ' ' . $this->formatValue($v);
 					} else { // key=value, key=value, ...

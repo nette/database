@@ -63,7 +63,7 @@ test('', function () use ($preprocessor) {
 
 test('content after WHERE', function () use ($preprocessor) {
 	[$sql, $params] = $preprocessor->process(['SELECT id FROM author WHERE id = ? AND ?', 12, ['a' => 2]]);
-	Assert::same(reformat('SELECT id FROM author WHERE id = ? AND [a]=?'), $sql);
+	Assert::same(reformat('SELECT id FROM author WHERE id = ? AND ([a] = ?)'), $sql);
 	Assert::same([12, 2], $params);
 });
 
@@ -346,11 +346,9 @@ test('insert', function () use ($preprocessor) {
 	Assert::same(reformat('REPLACE author ([name]) VALUES (?)'), $sql);
 	Assert::same(['Catelyn Stark'], $params);
 
-	[$sql, $params] = $preprocessor->process(['/* comment */  INSERT INTO author',
-		['name' => 'Catelyn Stark'],
-	]);
-	Assert::same(reformat("/* comment */  INSERT INTO author [name]='Catelyn Stark'"), $sql); // autodetection not used
-	Assert::same([], $params);
+	Assert::exception(function () use ($preprocessor) { // autodetection not used
+		$preprocessor->process(['/* comment */  INSERT INTO author', ['name' => 'Catelyn Stark']]);
+	}, Nette\InvalidArgumentException::class, 'Array with string keys is expected only right after a keyword%a%');
 });
 
 
@@ -550,4 +548,75 @@ test('resource', function () use ($preprocessor) {
 	[$sql, $params] = $preprocessor->process(['SELECT ?', $res = fopen(__FILE__, 'r')]);
 	Assert::same('SELECT ?', $sql);
 	Assert::same([$res], $params);
+});
+
+
+test('array with string keys is not accepted in place of a value', function () use ($preprocessor) {
+	foreach ([
+		['UPDATE author SET name = ? WHERE id = ?', ['Eve', 'role' => 'admin'], 1],
+		['UPDATE author SET name = ? WHERE id = ?', 'Eve', ['id' => 1]],
+		['UPDATE author SET name = CONCAT(name, ?)', ['role' => 'admin']],
+		['UPDATE author SET ?, name = ?', ['a' => 1], ['role' => 'admin']],
+		['INSERT INTO author ? ON DUPLICATE KEY UPDATE name = ?', ['id' => 1], ['role' => 'admin']],
+		['SELECT * FROM author WHERE token = ?', ['id' => 0]],
+		['SELECT * FROM author WHERE token =', ['id' => 0]],
+		['SELECT * FROM author WHERE id = ?', 1, 'AND token = ?', ['id' => 0]],
+		['SELECT * FROM author WHERE ? = token', ['id' => 0]],
+		['SELECT * FROM author WHERE ? NOT LIKE token', ['id' => 0]],
+		['SELECT * FROM author WHERE ? BETWEEN 1 AND 2', ['id' => 0]],
+		['SELECT * FROM author WHERE id BETWEEN ? AND ?', 1, ['id' => 0]],
+		['SELECT * FROM author WHERE ? AND token = ?', ['deleted' => 0], ['id IN (0)) UNION SELECT 1 -- ' => 1]],
+		['SELECT * FROM author WHERE id BETWEEN 1 AND ?', ['id' => 0]],
+		['SELECT * FROM author WHERE id BETWEEN ?', 1, 'AND ?', ['id' => 0]],
+		['SELECT * FROM author WHERE a = 1 AND ? > b', ['id' => 0]],
+		['UPDATE author SET a = 1, ?', ['id' => 0]],
+		['UPDATE author SET ?set WHERE id = ?', ['a' => 1], ['id' => 1]],
+		['UPDATE author SET ?name = ?', 'name', ['name' => 'Eve', 'role' => 'admin']],
+		['DELETE FROM author WHERE ?name = ?', 'id', ['id' => 0]],
+		['SELECT * FROM author WHERE ?name BETWEEN ? AND ?', 'id', 1, ['id' => 0]],
+		['SELECT * FROM author ORDER BY ?name, ?', 'id', ['name' => true]],
+		['SELECT * FROM author WHERE id IN (?, ?)', 1, ['id' => 0]],
+		['SELECT * FROM author WHERE id = 1 LIMIT ?', ['id' => 0]],
+		['SELECT ? AS label', ['id' => 0]],
+		['CALL proc(?)', ['id' => 0]],
+		['SELECT * FROM author WHERE token = ?', new ArrayIterator(['id' => 0])],
+	] as $args) {
+		Assert::exception(function () use ($preprocessor, $args) {
+			$preprocessor->process($args);
+		}, Nette\InvalidArgumentException::class, 'Array with string keys is expected only right after a keyword such as WHERE, AND or SET, use ?and, ?set or other mode if it is intended here.');
+	}
+
+	[$sql] = $preprocessor->process(['INSERT INTO author ?', ['a' => 1], '']);
+	Assert::same(reformat('INSERT INTO author ([a]) VALUES (?)'), trim($sql));
+
+	[$sql] = $preprocessor->process(['INSERT INTO ?name ? ON DUPLICATE KEY UPDATE ?', 'author', ['a' => 1], ['b' => 2]]);
+	Assert::same(reformat('INSERT INTO [author] ([a]) VALUES (?) ON DUPLICATE KEY UPDATE [b]=?'), $sql);
+
+	[$sql] = $preprocessor->process(['SELECT * FROM author WHERE NOT ?and', ['a' => 1]]);
+	Assert::same(reformat('SELECT * FROM author WHERE NOT ([a] = ?)'), $sql);
+});
+
+
+test('array with string keys is accepted after AND and OR', function () use ($preprocessor) {
+	[$sql] = $preprocessor->process(['SELECT * FROM author WHERE ? AND ? OR ?', ['a' => 1], ['b' => 2, 'c >' => 3], ['d' => 4]]);
+	Assert::same(reformat('SELECT * FROM author WHERE ([a] = ?) AND ([b] = ?) AND ([c] > ?) OR ([d] = ?)'), $sql);
+
+	[$sql] = $preprocessor->process(['SELECT * FROM author WHERE id BETWEEN 1 AND 5 AND ?', ['a' => 1], '']);
+	Assert::same(reformat('SELECT * FROM author WHERE id BETWEEN 1 AND 5 AND ([a] = ?)'), trim($sql));
+
+	[$sql] = $preprocessor->process(['SELECT * FROM author WHERE id BETWEEN ? AND ? AND', 1, 5, ['a' => 1]]);
+	Assert::same(reformat('SELECT * FROM author WHERE id BETWEEN ? AND ? AND ([a] = ?)'), $sql);
+});
+
+
+test('list in place of a value is not a list of conditions', function () use ($preprocessor) {
+	[$sql, $params] = $preprocessor->process(['SELECT * FROM author WHERE ? AND token = ?', ['a' => 1], ['0', '0']]);
+	Assert::same(reformat('SELECT * FROM author WHERE ([a] = ?) AND token = ?, ?'), $sql); // invalid
+	Assert::same([1, '0', '0'], $params);
+});
+
+
+test('operator in a key cannot leave the assignment', function () use ($preprocessor) {
+	[$sql] = $preprocessor->process(['UPDATE author SET ?', ['a+=' => 1, 'b;=' => 2, "c'=" => 3]]);
+	Assert::same(reformat("UPDATE author SET [a]=[a] + ?, [b;=]=?, [c'=]=?"), $sql);
 });

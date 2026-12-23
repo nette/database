@@ -1,6 +1,9 @@
 Nette Database
 ==============
 
+> [!WARNING]
+> Version 2.4 has not been supported since 11/2022. Please upgrade to the [latest version](https://github.com/nette/database).
+
 Nette provides a powerful layer for accessing your database easily.
 
 - composes SQL queries with ease

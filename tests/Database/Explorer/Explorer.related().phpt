@@ -119,3 +119,28 @@ test('related() with limit and offset, single parent row', function () use ($exp
 	$books = $author->related('book')->order('book.id')->limit(1, 1);
 	Assert::same(['JUSH'], array_values($books->fetchPairs(null, 'title')));
 });
+
+
+test('selection changed after loading does not keep the original rows', function () use ($explorer) {
+	$related = function (Closure $cb) use ($explorer): array {
+		$res = [];
+		foreach ($explorer->table('author')->where('id', [11, 12])->order('id') as $author) {
+			$books = $author->related('book');
+			Assert::count(2, $books);
+			$res[$author->id] = $cb($books);
+		}
+
+		return $res;
+	};
+	$titles = fn($books) => array_values($books->fetchPairs(null, 'title'));
+
+	Assert::same([11 => ['JUSH'], 12 => []], $related(fn($books) => $titles($books->where('title', 'JUSH'))));
+	Assert::same([11 => 'JUSH', 12 => null], $related(fn($books) => $books->get(2)?->title));
+
+	$related(function ($books) use ($titles) {
+		$original = $titles($books);
+		$books->get(3);
+		(clone $books)->where('title', 'JUSH')->fetchAll();
+		Assert::same($original, $titles($books));
+	});
+});

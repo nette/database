@@ -245,6 +245,8 @@ class GroupedSelection extends Selection
 	protected function emptyResultSet(bool $clearCache = true, bool $deleteReferencedCache = true): void
 	{
 		parent::emptyResultSet($clearCache, deleteReferencedCache: false);
+		$null = null;
+		$this->data = &$null; // detached from the rows shared by the groups
 	}
 
 

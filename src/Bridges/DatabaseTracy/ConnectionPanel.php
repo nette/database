@@ -155,7 +155,8 @@ class ConnectionPanel implements Tracy\IBarPanel
 			$command = preg_match('#\s*\(?\s*(SELECT|INSERT|UPDATE|DELETE)\s#iA', $sql, $m)
 				? strtolower($m[1])
 				: null;
-			if (!$error && $this->explain && $command === 'select') {
+			$isSingle = !str_contains(rtrim($sql, "; \n\r\t"), ';'); // EXPLAIN would run the other statements again
+			if (!$error && $this->explain && $command === 'select' && $isSingle) {
 				try {
 					$cmd = is_string($this->explain)
 						? $this->explain

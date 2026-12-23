@@ -38,13 +38,30 @@ class MySqlDriver implements Nette\Database\Driver
 		$this->connection = $connection;
 		$charset = $options['charset']
 			?? (version_compare($connection->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION), '5.5.3', '>=') ? 'utf8mb4' : 'utf8');
-		if ($charset) {
+		if ($charset) { // the charset in DSN selects a different collation and the server may ignore it
 			$connection->query('SET NAMES ?', $charset);
 		}
 
 		if (isset($options['sqlmode'])) {
 			$connection->query('SET sql_mode=?', $options['sqlmode']);
 		}
+	}
+
+
+	/**
+	 * Sets the connection charset in DSN, PDO must escape for the same charset the server parses.
+	 * @internal
+	 */
+	public static function setDsnCharset(string $dsn, array $options): string
+	{
+		$charset = $options['charset'] ?? 'utf8mb4';
+		if (!$charset) {
+			return $dsn;
+		}
+
+		$charset = strtolower($charset) === 'utf8mb3' ? 'utf8' : $charset; // PDO does not know utf8mb3
+		$params = preg_replace('#;\s*+charset=[^;]*+#i', '', ';' . substr($dsn, strlen('mysql:')));
+		return "mysql:charset=$charset$params"; // comes first, PDO ignores a key after a malformed one
 	}
 
 

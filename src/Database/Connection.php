@@ -77,8 +77,14 @@ class Connection
 			return;
 		}
 
+		$dsn = $this->params[0];
+		$driverClass = ($this->options['driverClass'] ?? null) ?: Drivers\MySqlDriver::class;
+		if (strncmp($dsn, 'mysql:', 6) === 0 && is_a($driverClass, Drivers\MySqlDriver::class, true)) {
+			$dsn = Drivers\MySqlDriver::setDsnCharset($dsn, $this->options);
+		}
+
 		try {
-			$this->pdo = new PDO($this->params[0], $this->params[1], $this->params[2], $this->options);
+			$this->pdo = new PDO($dsn, $this->params[1], $this->params[2], $this->options);
 			$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 		} catch (PDOException $e) {
 			throw ConnectionException::from($e);

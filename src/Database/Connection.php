@@ -319,7 +319,7 @@ class Connection
 	{
 		$this->connect();
 		return $params
-			? $this->preprocessor->process(func_get_args())
+			? (clone $this->preprocessor)->process(func_get_args()) // a parameter may run a query when converted to string
 			: [$sql, []];
 	}
 

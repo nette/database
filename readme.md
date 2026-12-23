@@ -1,6 +1,9 @@
 Nette Database
 ==============
 
+> [!WARNING]
+> Version 3.1 has not been supported since 12/2023. Please upgrade to the [latest version](https://github.com/nette/database).
+
 [![Downloads this Month](https://img.shields.io/packagist/dm/nette/database.svg)](https://packagist.org/packages/nette/database)
 [![Tests](https://github.com/nette/database/workflows/Tests/badge.svg?branch=master)](https://github.com/nette/database/actions)
 [![Build Status Windows](https://ci.appveyor.com/api/projects/status/github/nette/database?branch=master&svg=true)](https://ci.appveyor.com/project/dg/database/branch/master)

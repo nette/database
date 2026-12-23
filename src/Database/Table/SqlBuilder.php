@@ -503,6 +503,8 @@ class SqlBuilder
 			} else {
 				if (!$hasOperator) {
 					$replace = '= ?';
+				} elseif (trim($match[2][0]) === 'NOT' && preg_match('#[\w\]`")]\s*$#D', substr($condition, 0, $match[1][1]))) { // column NOT ?
+					$replace = '!= ?';
 				}
 
 				$accepted[] = $arg;

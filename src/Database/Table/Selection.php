@@ -390,7 +390,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 		}
 
 		$columnsString = '(' . implode(') OR (', $columns) . ')';
-		return $this->where($columnsString, $values);
+		return $this->where($columnsString, ...$values);
 	}
 
 

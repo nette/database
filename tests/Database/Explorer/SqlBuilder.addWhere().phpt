@@ -176,8 +176,9 @@ test('handle NOT operator with IN and null conditions', function () use ($explor
 	$sqlBuilder->addWhere('id NOT', [1, 2]);
 	$sqlBuilder->addWhere('id NOT', null);
 	$sqlBuilder->addWhere('id NOT', $explorer->table('book')->select('id'));
+	$sqlBuilder->addWhere('id NOT', 3);
 	Assert::same(
-		reformat('SELECT * FROM [book] WHERE ([id] NOT IN (?)) AND ([id] IS NOT NULL) AND ([id] NOT IN (SELECT [id] FROM [book]))'),
+		reformat('SELECT * FROM [book] WHERE ([id] NOT IN (?)) AND ([id] IS NOT NULL) AND ([id] NOT IN (SELECT [id] FROM [book])) AND ([id] != ?)'),
 		$sqlBuilder->buildSelectQuery(),
 	);
 });

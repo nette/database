@@ -96,3 +96,20 @@ test('invalid param count', function () use ($explorer) {
 	};
 	Assert::throws($f, Nette\InvalidArgumentException::class, 'Argument count does not match placeholder count.');
 });
+
+
+test('number of values does not matter', function () use ($explorer, $driverName) {
+	$ids = fn(array $conditions) => array_keys($explorer->table('book')->whereOr($conditions)->order('id')->fetchAll());
+
+	Assert::same([1, 2, 3, 4], $ids(['author_id = 11', 'author_id = 12']));
+	Assert::same([2, 3], $ids(['id = 2', 'title' => 'Nette']));
+	Assert::same([1, 2], $ids(['id = 1', 'translator_id' => null]));
+	Assert::same([1, 3, 4], $ids(['id = 1', 'id' => [3, 4]]));
+	Assert::same([1, 4], $ids(['id = 1', 'id > ?' => 3]));
+	Assert::same([1, 3], $ids(['id = 1', 'id > ? AND id < ?' => [2, 4]]));
+	Assert::same([1, 2, 4], $ids(['id = 1', 'id NOT' => 3]));
+	Assert::same([1, 3, 4], $ids(['author_id NOT' => 11, 'title NOT' => 'JUSH']));
+	if ($driverName !== 'sqlsrv') { // SQL generated for an empty array is not supported on SQL Server
+		Assert::same([1], $ids(['id = 1', 'id' => []]));
+	}
+});

@@ -288,7 +288,7 @@ class SqlBuilder
 	 */
 	public function addSelect(string $columns, mixed ...$params): void
 	{
-		$this->select[] = $columns;
+		$this->select[] = $this->addPlaceholder($columns, $params);
 		$this->parameters['select'] = [...$this->parameters['select'], ...$params];
 	}
 
@@ -375,10 +375,8 @@ class SqlBuilder
 			$params = $params[0];
 		}
 
-		$condition = trim($condition);
-		if ($placeholderCount === 0 && count($params) === 1) {
-			$condition .= ' ?';
-		} elseif ($placeholderCount !== count($params)) {
+		$condition = $this->addPlaceholder(trim($condition), $params);
+		if (substr_count($condition, '?') !== count($params)) {
 			throw new Nette\InvalidArgumentException('Argument count does not match placeholder count.');
 		}
 
@@ -547,7 +545,7 @@ class SqlBuilder
 	 */
 	public function addOrder(string $columns, mixed ...$params): void
 	{
-		$this->order[] = $columns;
+		$this->order[] = $this->addPlaceholder($columns, $params);
 		$this->parameters['order'] = [...$this->parameters['order'], ...$params];
 	}
 
@@ -597,7 +595,7 @@ class SqlBuilder
 	 */
 	public function setGroup(string $columns, mixed ...$params): void
 	{
-		$this->group = $columns;
+		$this->group = $this->addPlaceholder($columns, $params);
 		$this->parameters['group'] = $params;
 	}
 
@@ -610,7 +608,7 @@ class SqlBuilder
 
 	public function setHaving(string $having, mixed ...$params): void
 	{
-		$this->having = $having;
+		$this->having = $this->addPlaceholder($having, $params);
 		$this->parameters['having'] = $params;
 	}
 
@@ -618,6 +616,25 @@ class SqlBuilder
 	public function getHaving(): string
 	{
 		return $this->having;
+	}
+
+
+	/**
+	 * Adds a placeholder for a parameter without one, it would become part of the SQL.
+	 * @param  mixed[]  $params
+	 */
+	private function addPlaceholder(string $sql, array $params): string
+	{
+		$placeholder = '#' . self::SkipQuoted . '(?:/\*.*?(?:\*/|\z)|--[^\n]*+)(*SKIP)(*FAIL)|\?#s';
+		if ($params && !preg_match($placeholder, $sql)) {
+			$sql .= ' ?';
+		}
+
+		if (count($params) > preg_match_all($placeholder, $sql)) {
+			throw new Nette\InvalidArgumentException('Argument count does not match placeholder count.');
+		}
+
+		return $sql;
 	}
 
 

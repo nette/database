@@ -82,3 +82,49 @@ test('unsupported syntax handling', function () use ($explorer, $driverName) {
 	foreach ($books as $book) {
 	}
 });
+
+
+test('parameter without a placeholder never becomes SQL', function () use ($explorer) {
+	$books = $explorer->table('book')->select('author_id')->group('author_id')->having('COUNT(*) >', 1);
+	Assert::same([11, 12], array_values($books->order('author_id')->fetchPairs(null, 'author_id')));
+
+	$evil = '9 UNION SELECT id FROM author';
+	Assert::same(
+		reformat('SELECT 1 = ? FROM [book] GROUP BY 2 = ? HAVING COUNT(*) > ? ORDER BY 3 = ?'),
+		$explorer->table('book')->select('1 =', $evil)->group('2 =', $evil)->having('COUNT(*) >', $evil)->order('3 =', $evil)->getSql(),
+	);
+
+	foreach (["'?' !=", '"?" !=', '1 /* ? */ !=', "1 -- ?\n !="] as $having) {
+		Assert::contains("HAVING $having ?", $explorer->table('book')->select('1')->group('id')->having($having, $evil)->getSql());
+	}
+});
+
+
+test('more parameters than placeholders are refused', function () use ($explorer) {
+	foreach ([
+		fn($books) => $books->select('id + ?', 1, 'evil'),
+		fn($books) => $books->order('id +', 1, 'evil'),
+		fn($books) => $books->group('id', 1, 'evil'),
+		fn($books) => $books->having('COUNT(*) >', 1, 'OR 1=1'),
+		fn($books) => $books->having("'?' = ?", 1, 'OR 1=1'),
+		fn($books) => $books->having('id > 1 -- comment', "\nOR 1=1"),
+		fn($books) => $books->having('id > 1 /* comment', '*/ OR 1=1'),
+		fn($books) => $books->where('id > 1 -- comment', "\n) OR (1=1"),
+		fn($books) => $books->where("id = ? -- ?\n", 1, 'OR 1=1'),
+		fn($books) => $books->where("'?' = title AND id", 'OR 1=1'),
+	] as $cb) {
+		Assert::exception(
+			fn() => $cb($explorer->table('book')),
+			Nette\InvalidArgumentException::class,
+			'Argument count does not match placeholder count.',
+		);
+	}
+});
+
+
+test('pathological inputs', function () use ($explorer) {
+	foreach (["'", "'a", '"', '`', '/*', '/* ', '--', "-- \n", '?', "'?", '/*?'] as $fragment) {
+		$sql = str_repeat($fragment, 10_000) . "*/\n";
+		Assert::contains($sql, $explorer->table('book')->order($sql, 1)->getSqlBuilder()->getOrder()[0]);
+	}
+});

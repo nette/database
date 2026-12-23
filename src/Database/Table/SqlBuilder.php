@@ -98,6 +98,7 @@ class SqlBuilder
 
 	public function buildUpdateQuery(): string
 	{
+		$this->checkNotGrouped();
 		$query = "UPDATE {$this->delimitedTable} SET ?set" . $this->tryDelimite($this->buildConditions());
 
 		if ($this->order !== []) {
@@ -114,12 +115,25 @@ class SqlBuilder
 
 	public function buildDeleteQuery(): string
 	{
+		$this->checkNotGrouped();
 		$query = "DELETE FROM {$this->delimitedTable}" . $this->tryDelimite($this->buildConditions());
-		if ($this->limit !== null || $this->offset) {
+		if ($this->limit !== null || $this->offset) { // the order does not matter without a limit
+			$query .= $this->order ? $this->tryDelimite(' ORDER BY ' . implode(', ', $this->order)) : '';
 			$this->driver->applyLimit($query, $this->limit, $this->offset);
 		}
 
 		return $query;
+	}
+
+
+	/**
+	 * UPDATE and DELETE do not know groups, leaving them out would affect more rows.
+	 */
+	private function checkNotGrouped(): void
+	{
+		if ($this->group !== '' || $this->having !== '') {
+			throw new Nette\InvalidStateException('Selection with GROUP BY or HAVING cannot be updated or deleted.');
+		}
 	}
 
 
@@ -245,6 +259,22 @@ class SqlBuilder
 			...$this->parameters['having'],
 			...$this->parameters['order'],
 		]);
+	}
+
+
+	/** @return list<mixed> */
+	public function getUpdateParameters(): array
+	{
+		return array_values([...$this->parameters['where'], ...$this->parameters['order']]);
+	}
+
+
+	/** @return list<mixed> */
+	public function getDeleteParameters(): array
+	{
+		return $this->limit !== null || $this->offset
+			? $this->getUpdateParameters()
+			: array_values($this->parameters['where']);
 	}
 
 

@@ -941,7 +941,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 		}
 
 		return $this->explorer
-			->query($this->sqlBuilder->buildUpdateQuery(), ...[$data, ...$this->sqlBuilder->getParameters()])
+			->query($this->sqlBuilder->buildUpdateQuery(), ...[$data, ...$this->sqlBuilder->getUpdateParameters()])
 			->getRowCount()
 			?? throw new Nette\InvalidStateException('Cannot determine the number of affected rows.');
 	}
@@ -953,7 +953,9 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 	 */
 	public function delete(): int
 	{
-		return $this->query($this->sqlBuilder->buildDeleteQuery())->getRowCount()
+		return $this->explorer
+			->query($this->sqlBuilder->buildDeleteQuery(), ...$this->sqlBuilder->getDeleteParameters())
+			->getRowCount()
 			?? throw new Nette\InvalidStateException('Cannot determine the number of affected rows.');
 	}
 

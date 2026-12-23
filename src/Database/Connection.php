@@ -169,7 +169,11 @@ class Connection
 	public function quote(string $string, int $type = PDO::PARAM_STR): string
 	{
 		try {
-			return $this->getPdo()->quote($string, $type);
+			$pdo = $this->getPdo();
+			$res = $pdo->quote($string, $type);
+			return $type === PDO::PARAM_STR && strpos($res, "\\'") !== false // SqlPreprocessor takes \' for the end of the string
+				? "'" . implode("''", array_map(function (string $part) use ($pdo): string { return substr($pdo->quote($part), 1, -1); }, explode("'", $string))) . "'"
+				: $res;
 		} catch (PDOException $e) {
 			throw DriverException::from($e);
 		}

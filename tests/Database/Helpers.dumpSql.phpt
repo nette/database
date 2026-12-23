@@ -61,3 +61,11 @@ test('string check with \'', function () use ($connection) {
 		Nette\Database\Helpers::dumpSql('SELECT id FROM author WHERE name = ?', ["Alexej Ch'ruščev"], $connection)
 	);
 });
+
+
+test('name of a stream cannot leave the attribute', function () {
+	Assert::same(
+		'<pre class="dump"><strong style="color:blue">SELECT</strong> <i title="data:text/plain;x=&quot;onmouseover=&quot;alert(1),abc">&lt;stream resource&gt;</i></pre>' . "\n",
+		Nette\Database\Helpers::dumpSql('SELECT ?', [fopen('data:text/plain;x="onmouseover="alert(1),abc', 'r')])
+	);
+});

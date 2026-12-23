@@ -295,7 +295,10 @@ class Helpers
 		$pdo = $connection->getPdo(); // native query without logging
 		while (($s = fgets($handle)) !== false) {
 			$size += strlen($s);
-			if (!strncasecmp($s, 'DELIMITER ', 10)) {
+			if (
+				!strncasecmp($s, 'DELIMITER ', 10)
+				&& preg_match('~(?:\s++|(?:--|\#)[^\n]*+|/\*.*?\*/)*+\z~As', $sql) // only comments precede it, so it is not inside a string
+			) {
 				$delimiter = trim(substr($s, 10));
 
 			} elseif (str_ends_with($ts = rtrim($s), $delimiter)) {

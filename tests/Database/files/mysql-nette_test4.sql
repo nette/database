@@ -23,7 +23,7 @@ CREATE TABLE multi_pk_no_autoincrement (
 
 CREATE TABLE multi_pk_autoincrement(
 	identifier1 int NOT NULL AUTO_INCREMENT,
-	identifier2 int NOT NULL,
+	identifier2 int NOT NULL DEFAULT 7,
 	note varchar(100),
 	PRIMARY KEY (identifier1, identifier2)
 ) ENGINE=InnoDB;

@@ -96,6 +96,14 @@ test('Insert into table with multi column primary index (autoincrement)', functi
 		Assert::equal(2, $multiPkAutoincrementResult2->identifier1);
 		Assert::equal(999, $multiPkAutoincrementResult2->identifier2);
 		Assert::equal('Some note here 2', $multiPkAutoincrementResult2->note);
+
+		$multiPkAutoincrementResult3 = $explorer->table('multi_pk_autoincrement')->insert([
+			'note' => 'Some note here 3',
+		]);
+
+		Assert::type(Nette\Database\Table\ActiveRow::class, $multiPkAutoincrementResult3);
+		Assert::equal(3, $multiPkAutoincrementResult3->identifier1);
+		Assert::equal(7, $multiPkAutoincrementResult3->identifier2); // default value
 	}
 });
 

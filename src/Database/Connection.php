@@ -187,7 +187,11 @@ class Connection
 	{
 		$pdo = $this->getPdo(); // ConnectionException is a PDOException, the catch below must not see it
 		try {
-			return $pdo->quote($string, $type);
+			$res = $pdo->quote($string, $type);
+			return $type === PDO::PARAM_STR && str_contains((string) $res, "\\'") // SqlPreprocessor takes \' for the end of the string
+				? "'" . implode("''", array_map(fn($part) => substr($pdo->quote($part), 1, -1), explode("'", $string))) . "'"
+				: $res;
+
 		} catch (PDOException $e) {
 			throw $this->driver->convertException($e);
 		}

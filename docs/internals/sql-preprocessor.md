@@ -27,6 +27,10 @@ Explicit placeholders `?values`/`?set`/`?and`/`?or`/`?order`/`?list`/`?name` for
 mode; `?name` quotes an identifier by splitting on `.` and delimiting each part with
 the driver.
 
+Strings in the SQL are skipped by the pattern `'[^']*+'`, which **does not know backslash
+escapes**. That is why `Connection::quote()` doubles apostrophes even in MySQL, where PDO
+returns `\'`: otherwise a `?` in a quoted text would become a placeholder.
+
 ## Value formatting
 
 `formatValue` (`match(true)`) handles scalars (int/bool/float), a binary **resource**

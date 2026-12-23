@@ -147,6 +147,7 @@ class SqlBuilder
 			'delimitedTable' => $this->delimitedTable,
 			'queryCondition' => $this->buildConditions(),
 			'queryEnd' => $this->buildQueryEnd(),
+			'joinCondition' => $this->joinCondition,
 			$this->aliases,
 			$this->limit, $this->offset,
 		];
@@ -1017,15 +1018,15 @@ class SqlBuilder
 	{
 		foreach ($parameters as $key => &$parameter) {
 			if ($parameter instanceof Selection) {
-				$parameter = $this->getConditionHash($parameter->getSql(), $parameter->getSqlBuilder()->getParameters());
+				$parameter = [$this->getConditionHash($parameter->getSql(), $parameter->getSqlBuilder()->getParameters())];
 			} elseif ($parameter instanceof SqlLiteral) {
-				$parameter = $this->getConditionHash($parameter->getSql(), $parameter->getParameters());
+				$parameter = [$this->getConditionHash($parameter->getSql(), $parameter->getParameters())];
 			} elseif ($parameter instanceof \Stringable) {
 				$parameter = $parameter->__toString();
 			} elseif (is_array($parameter)) {
-				$parameter = $this->getConditionHash((string) $key, $parameter);
+				$parameter = [$this->getConditionHash((string) $key, $parameter)]; // array differs from a string equal to the hash
 			} elseif ($parameter instanceof \Traversable) {
-				$parameter = $this->getConditionHash((string) $key, iterator_to_array($parameter));
+				$parameter = [$this->getConditionHash((string) $key, iterator_to_array($parameter))];
 			}
 		}
 

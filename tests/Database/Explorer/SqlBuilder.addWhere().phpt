@@ -311,3 +311,25 @@ test('empty array does not affect the conditions next to it', function () use ($
 		Assert::same($expected, array_keys($books->fetchPairs('id', 'title')), $books->getSql());
 	}
 });
+
+
+test('string equal to the hash of an array is not a duplicate of it', function () use ($explorer) {
+	$ids = [1, 2];
+	$sqlBuilder = new SqlBuilder('book', $explorer);
+	$hash = Assert::with($sqlBuilder, fn() => $this->getConditionHash('0', $ids));
+
+	Assert::true($sqlBuilder->addWhere('author_id', $hash));
+	Assert::true($sqlBuilder->addWhere('author_id', $ids));
+	Assert::false($sqlBuilder->addWhere('author_id', $ids));
+});
+
+
+test('hash of the query differs by the text of joinWhere()', function () use ($explorer) {
+	$getHash = function (string $condition) use ($explorer): string {
+		$sqlBuilder = new SqlBuilder('author', $explorer);
+		$sqlBuilder->addJoinCondition(':book', $condition, 1);
+		return $sqlBuilder->getSelectQueryHash();
+	};
+	Assert::notSame($getHash(':book.id > ?'), $getHash(':book.id < ?'));
+	Assert::same($getHash(':book.id > ?'), $getHash(':book.id > ?'));
+});

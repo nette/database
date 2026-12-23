@@ -7,6 +7,11 @@ option is falsy; otherwise the first `getPdo()`/`getDriver()`/`preprocess()` tri
 `connect()` (which also instantiates the driver from `PDO::ATTR_DRIVER_NAME`, builds
 the `SqlPreprocessor`, and fires `onConnect`).
 
+**The MySQL charset is set twice, in the DSN and by `SET NAMES`, and both are needed.** PDO
+escapes strings for the charset of the DSN, so with a different one on the server a value can
+leave its quotes (GBK, SJIS and others). `SET NAMES` keeps the default collation of the server
+and works even when the server ignores the charset of the client.
+
 `query()` = `preprocess()` (which runs the preprocessor only when there are
 parameters) → `new ResultSet(...)`. **The SQL actually executes in the `ResultSet`
 constructor, not in `query()`** — so timing, binding, and exception conversion all

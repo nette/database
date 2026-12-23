@@ -8,7 +8,7 @@
 namespace Nette\Database\Drivers;
 
 use Nette;
-use function in_array;
+use function in_array, strlen;
 
 
 /**
@@ -20,6 +20,8 @@ class MySqlDriver implements Nette\Database\Driver
 		ERROR_ACCESS_DENIED = 1045,
 		ERROR_DUPLICATE_ENTRY = 1062,
 		ERROR_DATA_TRUNCATED = 1265;
+
+	private const DefaultCharset = 'utf8mb4';
 
 	private Nette\Database\Connection $connection;
 	private bool $convertBoolean;
@@ -34,8 +36,8 @@ class MySqlDriver implements Nette\Database\Driver
 	public function initialize(Nette\Database\Connection $connection, array $options): void
 	{
 		$this->connection = $connection;
-		$charset = $options['charset'] ?? 'utf8mb4';
-		if ($charset) {
+		$charset = $options['charset'] ?? self::DefaultCharset;
+		if ($charset) { // the charset in DSN selects a different collation and the server may ignore it
 			$connection->query('SET NAMES ?', $charset);
 		}
 
@@ -44,6 +46,24 @@ class MySqlDriver implements Nette\Database\Driver
 		}
 
 		$this->convertBoolean = (bool) ($options['convertBoolean'] ?? $options['supportBooleans'] ?? false);
+	}
+
+
+	/**
+	 * Sets the connection charset in DSN, PDO must escape for the same charset the server parses.
+	 * @param  array<string, mixed>  $options
+	 * @internal
+	 */
+	public static function setDsnCharset(string $dsn, array $options): string
+	{
+		$charset = $options['charset'] ?? self::DefaultCharset;
+		if (!$charset) {
+			return $dsn;
+		}
+
+		$charset = strtolower($charset) === 'utf8mb3' ? 'utf8' : $charset; // PDO does not know utf8mb3
+		$params = preg_replace('#;\s*+charset=[^;]*+#i', '', ';' . substr($dsn, strlen('mysql:')));
+		return "mysql:charset=$charset$params"; // comes first, PDO ignores a key after a malformed one
 	}
 
 

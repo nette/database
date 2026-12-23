@@ -916,7 +916,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 
 		return $this->explorer->query(
 			$this->sqlBuilder->buildUpdateQuery(),
-			...array_merge([$data], $this->sqlBuilder->getParameters())
+			...array_merge([$data], $this->sqlBuilder->getUpdateParameters())
 		)->getRowCount();
 	}
 
@@ -927,7 +927,10 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 	 */
 	public function delete(): int
 	{
-		return $this->query($this->sqlBuilder->buildDeleteQuery())->getRowCount();
+		return $this->explorer->query(
+			$this->sqlBuilder->buildDeleteQuery(),
+			...$this->sqlBuilder->getDeleteParameters()
+		)->getRowCount();
 	}
 
 

@@ -14,6 +14,24 @@ require __DIR__ . '/../connect.inc.php'; // create $connection
 Nette\Database\Helpers::loadFromFile($connection, __DIR__ . "/../files/{$driverName}-nette_test1.sql");
 
 
+test('parameters of the clauses that are not in the query are not used', function () use ($explorer, $connection) {
+	$connection->beginTransaction();
+	$titles = function () use ($explorer) {
+		return array_values($explorer->table('book')->order('id')->fetchPairs(null, 'title'));
+	};
+
+	$explorer->table('book')->where('author_id', 12)->order('title = ? DESC', 'OR 1=1')->delete();
+	Assert::same(['1001 tipu a triku pro PHP', 'JUSH'], $titles());
+
+	$explorer->table('book')->where('author_id', 11)->having('COUNT(*) > ?', 'OR 1=1')->update(['title' => 'x']);
+	Assert::same(['x', 'x'], $titles());
+
+	$explorer->table('book')->joinWhere(':book_tag', 'tag_id', 'OR 1=1')->where('author_id', 11)->delete();
+	Assert::same([], $titles());
+	$connection->rollBack();
+});
+
+
 test('', function () use ($explorer) {
 	$explorer->table('book_tag')->where('book_id', 4)->delete();  // DELETE FROM `book_tag` WHERE (`book_id` = ?)
 

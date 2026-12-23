@@ -247,6 +247,24 @@ class SqlBuilder
 	}
 
 
+	/**
+	 * Only parameters of the clauses that UPDATE contains, the others would become part of the SQL.
+	 */
+	public function getUpdateParameters(): array
+	{
+		return array_merge($this->parameters['where'], $this->parameters['order']);
+	}
+
+
+	/**
+	 * Only parameters of the clauses that DELETE contains, the others would become part of the SQL.
+	 */
+	public function getDeleteParameters(): array
+	{
+		return array_values($this->parameters['where']);
+	}
+
+
 	public function importConditions(self $builder): void
 	{
 		$this->where = $builder->where;

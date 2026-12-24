@@ -412,14 +412,14 @@ class SqlBuilder
 		}
 
 		$replace = null;
-		$placeholderNum = 0;
+		$offset = 0; // where to look for the next placeholder
+		$params = array_reverse($params); // taking from the end is faster
 		while (count($params)) {
-			$arg = array_shift($params);
+			$arg = array_pop($params);
 			preg_match(
 				'#
-				(?:.*?\?.*?){' . $placeholderNum . '}
 				(
-					(
+					((?:
 						(?:
 							&|\||^|~|\+|-|\*|/|%|\(|,|<|>|=
 							|
@@ -427,13 +427,14 @@ class SqlBuilder
 							(?:REGEXP|ALL|AND|ANY|BETWEEN|EXISTS|IN|[IR]?LIKE|OR|NOT|SOME|INTERVAL)
 						)
 						\s*
-					)?
+					)?)
 					(?:\(\?\)|\?)
 				)
 				#xs',
 				$condition,
 				$match,
 				PREG_OFFSET_CAPTURE,
+				$offset,
 			) ?: throw new Nette\ShouldNotHappenException;
 			$hasOperator = ($match[1][0] === '?' && $match[1][1] === 0) || !empty($match[2][0]);
 
@@ -481,7 +482,7 @@ class SqlBuilder
 						. (!$subSelectPlaceholderCount && count($clone->getSqlBuilder()->getParameters()) === 1 ? ' ?' : '')
 						. ')';
 					if (count($clone->getSqlBuilder()->getParameters())) {
-						array_unshift($params, ...$clone->getSqlBuilder()->getParameters());
+						array_push($params, ...array_reverse($clone->getSqlBuilder()->getParameters()));
 					}
 				}
 
@@ -507,12 +508,13 @@ class SqlBuilder
 			}
 
 			if ($replace) {
-				$condition = substr_replace($condition, $replace, $match[1][1] ?? 0, strlen($match[1][0]));
+				$condition = substr_replace($condition, $replace, $match[1][1], strlen($match[1][0]));
 				$replace = null;
 			}
 
+			$offset = $match[1][1];
 			if ($arg !== null) {
-				$placeholderNum++;
+				$offset = strpos($condition, '?', $offset) + 1;
 			}
 		}
 

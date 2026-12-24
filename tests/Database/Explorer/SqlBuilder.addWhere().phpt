@@ -194,6 +194,17 @@ test('apply composite column IN clause for multiple rows', function () use ($exp
 });
 
 
+test('condition with thousands of placeholders', function () use ($explorer) {
+	$sqlBuilder = new SqlBuilder('book', $explorer);
+	$sqlBuilder->addWhere(implode(' OR ', array_fill(0, 10_000, 'id ?')), range(1, 10_000));
+	Assert::same(
+		reformat('SELECT * FROM [book] WHERE (' . implode(' OR ', array_fill(0, 10_000, '[id] = ?')) . ')'),
+		$sqlBuilder->buildSelectQuery(),
+	);
+	Assert::same(range(1, 10_000), $sqlBuilder->getParameters());
+});
+
+
 test('handle inequality and greater-than operators', function () use ($explorer) {
 	$sqlBuilder = new SqlBuilder('book', $explorer);
 	$sqlBuilder->addWhere('id <> ? OR id >= ?', 1, 2);

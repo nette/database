@@ -71,3 +71,14 @@ test('name of a stream cannot leave the attribute', function () {
 		Nette\Database\Helpers::dumpSql('SELECT ?', [fopen('data:text/plain;x="onmouseover="alert(1),abc', 'r')]),
 	);
 });
+
+
+test('long query does not exhaust the regular expressions', function () {
+	foreach (["\n", " \n", "\t\r\n", '/*', '/* x', '**', '** x', ' SELECT', '(', "'"] as $part) {
+		$res = Nette\Database\Helpers::dumpSql('SELECT ' . str_repeat($part, 100_000) . ' FROM');
+		Assert::match('<pre class="dump"><strong style="color:blue">SELECT</strong>%A%FROM%A?%</pre>', $res);
+	}
+
+	$sql = '**' . str_repeat('a', 1_500_000);
+	Assert::same("<pre class=\"dump\">$sql</pre>\n", Nette\Database\Helpers::dumpSql($sql));
+});

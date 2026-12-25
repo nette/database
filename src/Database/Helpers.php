@@ -106,19 +106,16 @@ class Helpers
 		// syntax highlight
 		$sql = htmlspecialchars($sql, ENT_IGNORE, 'UTF-8');
 		$sql = preg_replace_callback(
-			"#(/\\*(?:[^*]++|\\*+(?!/))*+(?:\\*/|\\z))|(\\*\\*.+?\\*\\*)|(?<=[\\s,(])($keywords1)(?=[\\s,)])|(?<=[\\s,(=])($keywords2)(?=[\\s,)=])#is",
+			"#(/\\*(?:[^*]++|\\*+(?!/))*+(?:\\*/|\\z))|(?<=[\\s,(])($keywords1)(?=[\\s,)])|(?<=[\\s,(=])($keywords2)(?=[\\s,)=])#is",
 			function (array $matches) {
 				if (!empty($matches[1])) { // comment
 					return '<em style="color:gray">' . $matches[1] . '</em>';
 
-				} elseif (!empty($matches[2])) { // error
-					return '<strong style="color:red">' . $matches[2] . '</strong>';
+				} elseif (!empty($matches[2])) { // most important keywords
+					return '<strong style="color:blue">' . $matches[2] . '</strong>';
 
-				} elseif (!empty($matches[3])) { // most important keywords
-					return '<strong style="color:blue">' . $matches[3] . '</strong>';
-
-				} elseif (!empty($matches[4])) { // other keywords
-					return '<strong style="color:green">' . $matches[4] . '</strong>';
+				} elseif (!empty($matches[3])) { // other keywords
+					return '<strong style="color:green">' . $matches[3] . '</strong>';
 				}
 			},
 			$sql,

@@ -101,7 +101,7 @@ class Helpers
 		$sql = preg_replace('#[ \t]{2,}#', ' ', $sql);
 
 		$sql = wordwrap($sql, 100);
-		$sql = preg_replace('#([ \t]*\r?\n){2,}#', "\n", $sql);
+		$sql = preg_replace('#[ \t]*\r?\n[ \t\r\n]*\n#', "\n", $sql);
 
 		// syntax highlight
 		$sql = htmlspecialchars($sql, ENT_IGNORE, 'UTF-8');

@@ -385,7 +385,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 				}
 
 				$columns[] = $key;
-				$values = [...$values, ...$qNumber > 1 ? $val : [$val]];
+				array_push($values, ...($qNumber > 1 ? array_values($val) : [$val]));
 			}
 		}
 

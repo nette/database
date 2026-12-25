@@ -67,6 +67,15 @@ test('multiple values for one key', function () use ($explorer) {
 });
 
 
+test('multiple values with string keys', function () use ($explorer) {
+	$books = $explorer->table('book')->whereOr([
+		'id > ? AND id < ?' => ['from' => 1, 'to' => 3],
+		'id = ? OR id = ?' => ['from' => 3, 'to' => 4],
+	]);
+	Assert::same([2, 3, 4], array_keys($books->order('id')->fetchAll()));
+});
+
+
 test('nested condition', function () use ($explorer) {
 	$books = $explorer->table('book')->whereOr([
 		'id = ?' => 4,

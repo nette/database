@@ -470,6 +470,10 @@ test('date and time value formatting', function () use ($preprocessor, $driverNa
 		$interval->invert = true;
 		[$sql, $params] = $preprocessor->process(['SELECT ?', [$interval]]);
 		Assert::same(reformat("SELECT '-26:08:10'"), $sql);
+
+		$interval->f = 0.057;
+		[$sql, $params] = $preprocessor->process(['SELECT ?', [$interval]]);
+		Assert::same(reformat("SELECT '-26:08:10.057000'"), $sql);
 	}
 
 	Assert::same([], $params);

@@ -147,7 +147,7 @@ class MySqlDriver implements Nette\Database\Driver
 
 	public function formatDateInterval(\DateInterval $value): string
 	{
-		return $value->format("'%r%h:%I:%S'");
+		return $value->format($value->f ? "'%r%h:%I:%S.%F'" : "'%r%h:%I:%S'");
 	}
 
 

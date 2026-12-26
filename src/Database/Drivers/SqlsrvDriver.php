@@ -86,7 +86,7 @@ class SqlsrvDriver implements Nette\Database\Driver
 	{
 		/** @see https://msdn.microsoft.com/en-us/library/ms179859.aspx */
 		$value = strtr($value, ["'" => "''", '%' => '[%]', '_' => '[_]', '[' => '[[]']);
-		return ($pos <= 0 ? "'%" : "'") . $value . ($pos >= 0 ? "%'" : "'");
+		return ($pos <= 0 ? "N'%" : "N'") . $value . ($pos >= 0 ? "%'" : "'");
 	}
 
 

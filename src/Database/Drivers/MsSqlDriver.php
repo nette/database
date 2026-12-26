@@ -84,7 +84,7 @@ class MsSqlDriver implements Nette\Database\Driver
 	public function formatLike(string $value, int $pos): string
 	{
 		$value = strtr($value, ["'" => "''", '%' => '[%]', '_' => '[_]', '[' => '[[]']);
-		return ($pos <= 0 ? "'%" : "'") . $value . ($pos >= 0 ? "%'" : "'");
+		return ($pos <= 0 ? "N'%" : "N'") . $value . ($pos >= 0 ? "%'" : "'");
 	}
 
 

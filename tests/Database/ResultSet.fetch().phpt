@@ -73,3 +73,22 @@ test('returns null for empty result set', function () use ($connection, $driverN
 
 	Assert::null($res->fetch());
 });
+
+
+test('error of a later row is reported like an error of the query', function () use ($driverName) {
+	$options = $driverName === 'mysql'
+		? [(PHP_VERSION_ID < 80500 ? PDO::MYSQL_ATTR_USE_BUFFERED_QUERY : Pdo\Mysql::ATTR_USE_BUFFERED_QUERY) => false]
+		: [];
+	$sql = match ($driverName) {
+		'sqlite' => 'SELECT abs(n) FROM (SELECT ? AS n UNION ALL SELECT -9223372036854775808) AS t',
+		'sqlsrv' => 'SELECT 1 / (n - 2) FROM (SELECT ? AS n UNION ALL SELECT 2) AS t',
+		default => 'SELECT n * 9223372036854775807 FROM (SELECT ? AS n UNION ALL SELECT 2) AS t',
+	};
+	$connection = connectToDB($options)->getConnection();
+	$e = Assert::exception(
+		fn() => $connection->query($sql, 1)->fetchAll(),
+		Nette\Database\DriverException::class,
+	);
+	Assert::same($sql, $e->getQueryString());
+	Assert::same([1], $e->getParameters());
+});

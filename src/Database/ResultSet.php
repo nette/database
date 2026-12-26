@@ -60,10 +60,7 @@ class ResultSet implements \Iterator, IRowContainer
 				$this->pdoStatement->execute();
 			}
 		} catch (\PDOException $e) {
-			$e = $connection->getDriver()->convertException($e);
-			$e->queryString = $queryString;
-			$e->params = $params;
-			throw $e;
+			throw $this->convertException($e);
 		}
 
 		$this->time = microtime(as_float: true) - $time;
@@ -205,7 +202,12 @@ class ResultSet implements \Iterator, IRowContainer
 			return Arrays::associate($this->fetchAll(), $path);
 		}
 
-		$data = $this->pdoStatement ? $this->pdoStatement->fetch() : null;
+		try {
+			$data = $this->pdoStatement?->fetch();
+		} catch (\PDOException $e) { // the database computes some rows only when they are read
+			throw $this->convertException($e);
+		}
+
 		if (!$data) {
 			$this->pdoStatement?->closeCursor();
 			return null;
@@ -289,5 +291,14 @@ class ResultSet implements \Iterator, IRowContainer
 	{
 		$this->rows ??= iterator_to_array($this, preserve_keys: false);
 		return $this->rows;
+	}
+
+
+	private function convertException(\PDOException $e): DriverException
+	{
+		$e = $this->connection->getDriver()->convertException($e);
+		$e->queryString = $this->queryString;
+		$e->params = $this->params;
+		return $e;
 	}
 }

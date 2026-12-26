@@ -29,7 +29,7 @@ connectToDB(); // acquires the lock
 
 
 test('string does not leave its quotes in charsets with a backslash as the second byte', function () {
-	foreach (['big5', 'cp932', 'gbk', 'sjis'] as $charset) { // gb18030 is escaped wrong by older PHP
+	foreach (PHP_VERSION_ID < 80108 ? ['cp932', 'gbk', 'sjis'] : ['big5', 'cp932', 'gbk', 'sjis'] as $charset) {
 		foreach ([
 			'option' => connect(options: ['charset' => $charset]),
 			'DSN' => connect(";charset=$charset"),
@@ -42,6 +42,35 @@ test('string does not leave its quotes in charsets with a backslash as the secon
 					$expected,
 					$connection->fetchField('SELECT HEX(' . $connection->quote($value) . ')'),
 					"quoted, $charset in $source",
+				);
+			}
+		}
+	}
+});
+
+
+test('charset is refused in PHP that does not escape it safely', function () {
+	$args = Tester\Environment::loadData();
+	foreach (['gb18030' => "\x81' OR 1=1 -- ", 'big5' => "\xE0' OR 1=1 -- "] as $charset => $value) {
+		$pdo = new PDO($args['dsn'] . ";charset=$charset", $args['username'], $args['password']);
+		try {
+			$isSafe = $pdo->query('SELECT ' . $pdo->quote($value))->fetchColumn() === $value;
+		} catch (PDOException) {
+			$isSafe = false;
+		}
+
+		foreach ([
+			fn() => connect(options: ['charset' => $charset]),
+			fn() => connect(options: ['charset' => strtoupper($charset), 'sqlmode' => '']),
+			fn() => connect(";charset=$charset", ['charset' => '']),
+		] as $connect) {
+			if ($isSafe) {
+				Assert::same(strtoupper(bin2hex($value)), $connect()->fetchField('SELECT HEX(?)', $value));
+			} else {
+				Assert::exception(
+					$connect,
+					Nette\NotSupportedException::class,
+					"PHP %a% does not escape strings safely in charset $charset, update it or use utf8mb4.",
 				);
 			}
 		}

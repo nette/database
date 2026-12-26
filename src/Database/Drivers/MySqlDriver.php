@@ -9,6 +9,7 @@ namespace Nette\Database\Drivers;
 
 use Nette;
 use function in_array, strlen;
+use const PHP_VERSION, PHP_VERSION_ID;
 
 
 /**
@@ -43,6 +44,19 @@ class MySqlDriver implements Nette\Database\Driver
 
 		if (isset($options['sqlmode'])) {
 			$connection->query('SET sql_mode=?', $options['sqlmode']);
+		}
+
+		$pdo = $connection->getPdo();
+		$unsafe = match (true) {
+			// \x81\ is a single character here, yet PDO puts such a backslash before an apostrophe (CVE-2026-151070)
+			$pdo->quote("\x81\\") === "'\x81\\'" && $pdo->quote("\x81'") === "'\x81\\''" => 'gb18030',
+			// PHP before 8.1.8 takes it for a single-byte charset
+			PHP_VERSION_ID < 80108
+				&& strcasecmp((string) ($charset ?: $connection->fetchField('SELECT @@character_set_client')), 'big5') === 0 => 'big5',
+			default => null,
+		};
+		if ($unsafe) {
+			throw new Nette\NotSupportedException('PHP ' . PHP_VERSION . " does not escape strings safely in charset $unsafe, update it or use utf8mb4.");
 		}
 
 		$this->convertBoolean = (bool) ($options['convertBoolean'] ?? $options['supportBooleans'] ?? false);

@@ -45,6 +45,27 @@ class MySqlDriver implements Nette\Database\Driver
 		if (isset($options['sqlmode'])) {
 			$connection->query('SET sql_mode=?', $options['sqlmode']);
 		}
+
+		if ($charset = $this->findUnsafeCharset($connection->getPdo(), (string) $charset)) {
+			throw new Nette\NotSupportedException('PHP ' . PHP_VERSION . " does not escape strings safely in charset $charset, update it or use utf8mb4.");
+		}
+	}
+
+
+	private function findUnsafeCharset(\PDO $pdo, string $charset): ?string
+	{
+		// \xE0\ is a single character in big5, yet PHP before 8.0.21 and 8.1.8 escapes its backslash
+		if (PHP_VERSION_ID < 80108 && $pdo->quote("\xE0\\") !== "'\xE0\\'") {
+			$charset = $charset ?: $pdo->query('SELECT @@character_set_client')->fetchColumn();
+			if (strcasecmp($charset, 'big5') === 0) {
+				return 'big5';
+			}
+		}
+
+		// \x81\ is a single character in gb18030, yet PDO puts such a backslash before an apostrophe (CVE-2026-151070)
+		return $pdo->quote("\x81\\") === "'\x81\\'" && $pdo->quote("\x81'") === "'\x81\\''"
+			? 'gb18030'
+			: null;
 	}
 
 

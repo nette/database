@@ -49,6 +49,34 @@ test('string does not leave its quotes in charsets with a backslash as the secon
 });
 
 
+test('charset is refused in PHP that does not escape it safely', function () {
+	$args = Tester\Environment::loadData();
+	foreach (['gb18030' => "\x81' OR 1=1 -- ", 'big5' => "\xE0' OR 1=1 -- "] as $charset => $value) {
+		$pdo = new PDO($args['dsn'] . ";charset=$charset", $args['user'], $args['password']);
+		try {
+			$res = $pdo->query('SELECT ' . $pdo->quote($value));
+			$isSafe = $res && $res->fetchColumn() === $value;
+		} catch (PDOException $e) {
+			$isSafe = false;
+		}
+
+		foreach ([
+			['', ['charset' => $charset]],
+			['', ['charset' => strtoupper($charset), 'sqlmode' => '']],
+			[";charset=$charset", ['charset' => '']],
+		] as $params) {
+			if ($isSafe) {
+				Assert::same(strtoupper(bin2hex($value)), connect(...$params)->fetchField('SELECT HEX(?)', $value));
+			} else {
+				Assert::exception(function () use ($params) {
+					connect(...$params);
+				}, Nette\NotSupportedException::class, "PHP %a% does not escape strings safely in charset $charset, update it or use utf8mb4.");
+			}
+		}
+	}
+});
+
+
 test('option takes precedence over DSN', function () {
 	Assert::same('utf8mb4', getCharset(connect(';charset=latin2')));
 	Assert::same('cp1250', getCharset(connect(';charset=latin2', ['charset' => 'cp1250'])));

@@ -31,6 +31,29 @@ test('custom sqlmode', function () {
 });
 
 
+test('connection that could not be set up is not used', function () {
+	$args = Tester\Environment::loadData();
+	$connection = new Nette\Database\Connection($args['dsn'], $args['username'], $args['password'], ['lazy' => true, 'sqlmode' => 'FOO']);
+	for ($i = 0; $i < 2; $i++) {
+		Assert::exception(
+			fn() => $connection->query('SELECT 1'),
+			Nette\Database\DriverException::class,
+			"%a%Variable 'sql_mode' can't be set to the value of 'FOO'",
+		);
+	}
+
+	$options = ['lazy' => true, 'driverClass' => 'MissingDriver'];
+	$connection = new Nette\Database\Connection($args['dsn'], $args['username'], $args['password'], $options);
+	for ($i = 0; $i < 2; $i++) {
+		Assert::exception(
+			fn() => $connection->getPdo(),
+			Nette\InvalidStateException::class,
+			"Driver class 'MissingDriver' not found.",
+		);
+	}
+});
+
+
 test('default convertBoolean', function () {
 	$connection = connectToDB(['convertBoolean' => null])->getConnection();
 	Nette\Database\Helpers::loadFromFile($connection, __DIR__ . '/files/mysql-nette_test3.sql');

@@ -70,13 +70,13 @@ class Connection
 		}
 
 		try {
-			$this->pdo = new PDO($dsn, $this->user, $this->password, $this->options);
+			$pdo = new PDO($dsn, $this->user, $this->password, $this->options);
 		} catch (PDOException $e) {
 			throw ConnectionException::from($e);
 		}
 
 		$class = empty($this->options['driverClass'])
-			? 'Nette\Database\Drivers\\' . ucfirst(str_replace('sql', 'Sql', $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME))) . 'Driver'
+			? 'Nette\Database\Drivers\\' . ucfirst(str_replace('sql', 'Sql', $pdo->getAttribute(PDO::ATTR_DRIVER_NAME))) . 'Driver'
 			: $this->options['driverClass'];
 		if (!class_exists($class)) {
 			throw new Nette\InvalidStateException(empty($this->options['driverClass'])
@@ -88,8 +88,15 @@ class Connection
 			throw new Nette\InvalidStateException("Driver class '$class' does not implement " . Driver::class . '.');
 		}
 		$this->driver = $driver;
+		$this->pdo = $pdo;
 		$this->preprocessor = new SqlPreprocessor($this);
-		$this->driver->initialize($this, $this->options);
+		try {
+			$this->driver->initialize($this, $this->options);
+		} catch (\Throwable $e) {
+			$this->pdo = null; // the next query must not run on a connection that is only half set up
+			throw $e;
+		}
+
 		Arrays::invoke($this->onConnect, $this);
 	}
 

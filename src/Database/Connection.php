@@ -188,7 +188,11 @@ class Connection
 		$pdo = $this->getPdo(); // ConnectionException is a PDOException, the catch below must not see it
 		try {
 			$res = $pdo->quote($string, $type);
-			return $type === PDO::PARAM_STR && str_contains((string) $res, "\\'") // SqlPreprocessor takes \' for the end of the string
+			if ($res === false) {
+				throw new PDOException('String is not valid in the charset of the connection.');
+			}
+
+			return $type === PDO::PARAM_STR && str_contains($res, "\\'") // SqlPreprocessor takes \' for the end of the string
 				? "'" . implode("''", array_map(fn($part) => substr($pdo->quote($part), 1, -1), explode("'", $string))) . "'"
 				: $res;
 

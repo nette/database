@@ -10,7 +10,7 @@ namespace Nette\Database;
 use Nette;
 use Nette\Bridges\DatabaseTracy\ConnectionPanel;
 use Tracy;
-use function count, is_array, is_bool, is_float, is_resource, is_string, strlen;
+use function count, is_array, is_bool, is_int, is_resource, is_string, strlen;
 
 
 /**
@@ -239,7 +239,7 @@ class Helpers
 			if ($value === null || $value === false || $type === IStructure::FIELD_TEXT) {
 				// do nothing
 			} elseif ($type === IStructure::FIELD_INTEGER) {
-				$row[$key] = is_float($tmp = $value * 1) ? $value : $tmp;
+				$row[$key] = is_numeric($value) && is_int($tmp = $value * 1) ? $tmp : $value; // SQLite may store a text there
 
 			} elseif ($type === IStructure::FIELD_FLOAT || $type === IStructure::FIELD_DECIMAL) {
 				$row[$key] = (float) $value;

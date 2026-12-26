@@ -124,3 +124,11 @@ Assert::same([
 	'float_sum' => 1.1,
 	'float_avg' => 1.1,
 ], (array) $res->fetch());
+
+
+$connection->query('CREATE TEMPORARY TABLE untyped ([int] INTEGER)');
+foreach (['abc', '12abc', '', '12'] as $text) { // types of columns are not enforced
+	$connection->query('DELETE FROM untyped');
+	$connection->query('INSERT INTO untyped VALUES (?)', $text);
+	Assert::same($text === '12' ? 12 : $text, $connection->fetchField('SELECT [int] FROM untyped'));
+}

@@ -84,18 +84,25 @@ class Connection
 		}
 
 		try {
-			$this->pdo = new PDO($dsn, $this->params[1], $this->params[2], $this->options);
-			$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+			$pdo = new PDO($dsn, $this->params[1], $this->params[2], $this->options);
+			$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 		} catch (PDOException $e) {
 			throw ConnectionException::from($e);
 		}
 
 		$class = empty($this->options['driverClass'])
-			? 'Nette\Database\Drivers\\' . ucfirst(str_replace('sql', 'Sql', $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME))) . 'Driver'
+			? 'Nette\Database\Drivers\\' . ucfirst(str_replace('sql', 'Sql', $pdo->getAttribute(PDO::ATTR_DRIVER_NAME))) . 'Driver'
 			: $this->options['driverClass'];
 		$this->driver = new $class;
+		$this->pdo = $pdo;
 		$this->preprocessor = new SqlPreprocessor($this);
-		$this->driver->initialize($this, $this->options);
+		try {
+			$this->driver->initialize($this, $this->options);
+		} catch (\Throwable $e) {
+			$this->pdo = null; // the next query must not run on a connection that is only half set up
+			throw $e;
+		}
+
 		Arrays::invoke($this->onConnect, $this);
 	}
 

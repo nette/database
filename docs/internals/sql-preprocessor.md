@@ -16,7 +16,7 @@ number would make `--`, a comment everywhere but in MySQL.
 ## Context detection
 
 `process()` scans the SQL fragments with one regex, recognizing the leading command
-(`SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN`) and the keywords
+(`SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN|WITH`, also behind comments) and the keywords
 `SET|WHERE|HAVING|AND|OR|ORDER BY|GROUP BY|KEY UPDATE` **only when followed by end-of-string
 or `?`**, a comma only at the end of a part. A match sets `$arrayMode` via `CommandToMode`:
 

@@ -47,6 +47,7 @@ class SqlPreprocessor
 		'DELETE' => 1,
 		'REPLACE' => 1,
 		'EXPLAIN' => 1,
+		'WITH' => 1,
 	];
 
 	private readonly Driver $driver;
@@ -105,7 +106,7 @@ class SqlPreprocessor
 							|"[^"]*+"
 							|`[^`]*+`
 							|-?\?[a-z]*
-							|^\s*+(?:\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN)\b
+							|^(?:\s|/\*.*?\*/|--[^\n]*+)*+\K(?:\(?\s*SELECT|INSERT|UPDATE|DELETE|REPLACE|EXPLAIN|WITH)\b
 							|\b(?:SET|WHERE|HAVING|AND|OR|ORDER\ BY|GROUP\ BY|KEY\ UPDATE)(?=\s*$|\s*\?(?!\s*(?:[-=<>!+*/%|&^]|(?:IS|NOT|IN|LIKE|BETWEEN)\b)))
 							|\bBETWEEN\b|\bAND\s
 							|,(?=\s*$)

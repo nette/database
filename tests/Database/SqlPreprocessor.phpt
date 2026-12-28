@@ -513,11 +513,9 @@ test('INSERT query with single row', function () use ($preprocessor) {
 	Assert::same(reformat('REPLACE author ([name]) VALUES (?)'), $sql);
 	Assert::same(['Catelyn Stark'], $params);
 
-	Assert::exception( // autodetection not used
-		fn() => $preprocessor->process(['/* comment */  INSERT INTO author', ['name' => 'Catelyn Stark']]),
-		Nette\InvalidArgumentException::class,
-		'Array with string keys is expected only right after a keyword%a%',
-	);
+	[$sql, $params] = $preprocessor->process(["/* comment */ -- it's\n INSERT INTO author", ['name' => 'Catelyn Stark']]);
+	Assert::same(reformat("/* comment */ -- it's\n INSERT INTO author ([name]) VALUES (?)"), $sql);
+	Assert::same(['Catelyn Stark'], $params);
 });
 
 
@@ -581,6 +579,13 @@ test('list in place of a value is not a list of conditions', function () use ($p
 	[$sql, $params] = $preprocessor->process(['SELECT * FROM author WHERE ? AND token = ?', ['a' => 1], ['0', '0']]);
 	Assert::same(reformat('SELECT * FROM author WHERE ([a] = ?) AND token = ?, ?'), $sql); // invalid
 	Assert::same([1, '0', '0'], $params);
+});
+
+
+test('values are bound in a query beginning with WITH', function () use ($preprocessor) {
+	[$sql, $params] = $preprocessor->process(['WITH x AS (SELECT ?) SELECT * FROM x WHERE a = ?', 1, 'b']);
+	Assert::same('WITH x AS (SELECT ?) SELECT * FROM x WHERE a = ?', $sql);
+	Assert::same([1, 'b'], $params);
 });
 
 

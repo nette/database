@@ -9,8 +9,9 @@ Nesting is **counter-based only** — there are **no savepoints**.
 
 - a real `BEGIN` is issued only when `transactionDepth === 0`; a nested call merely
   increments the counter and **emits no SQL**;
-- `COMMIT` likewise only at depth 0; on an exception, `ROLLBACK` only when it unwinds
-  back to depth 0, then the exception is rethrown. Any failure of the rollback itself
+- `COMMIT` likewise only at depth 0; on an exception, a failed `COMMIT` included,
+  `ROLLBACK` only when it unwinds back to depth 0, then the exception is rethrown. A failed
+  `COMMIT` may leave the transaction open (SQLite). Any failure of the rollback itself
   (e.g. when the server already rolled back after a deadlock, or an `onQuery` handler
   throws) is swallowed so it cannot mask the original exception.
 

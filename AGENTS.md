@@ -30,7 +30,7 @@ is extended at release time from the git history.
 
 Supports MySQL, PostgreSQL, SQLite, MS SQL Server, and Oracle.
 
-- **PHP Version**: 8.1 - 8.5
+- **PHP Version**: 8.1 - 8.6
 - **Package**: `nette/database`
 
 ## Essential Commands
@@ -71,9 +71,11 @@ aren't up yet, not a broken test.
   the accessed columns (cached), and relations are batched to avoid N+1. The cache
   key even depends on the call-site (`debug_backtrace`) - a real refactor trap. See
   `docs/internals/explorer.md`.
-- **The SQL preprocessor picks its array mode from surrounding SQL context**
-  (`?and`/`?set`/`?values`/`?order`/`?list`), so the same array expands differently
-  after `WHERE` vs `SET` vs `INSERT`. See `docs/internals/sql-preprocessor.md`.
+- **The SQL preprocessor picks its array mode from the keyword right before the
+  placeholder** (`?and`/`?set`/`?values`/`?order`/`?list`), so the same array expands
+  differently after `WHERE` vs `SET` vs `INSERT`, and one with string keys is refused
+  anywhere else. A string left over by the placeholders is the next part of the SQL.
+  See `docs/internals/sql-preprocessor.md`.
 - **Nested transactions use a depth counter, not savepoints** - only the outermost
   `transaction()` issues a real BEGIN/COMMIT/ROLLBACK; there is no partial rollback,
   and no retry mechanism (no `$attempts`, no `RetryableException`, no `onRetry`).

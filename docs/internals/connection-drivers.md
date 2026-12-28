@@ -7,6 +7,10 @@ option is falsy; otherwise the first `getPdo()`/`getDriver()`/`preprocess()` tri
 `connect()` (which also instantiates the driver from `PDO::ATTR_DRIVER_NAME`, builds
 the `SqlPreprocessor`, and fires `onConnect`).
 
+`Driver::initialize()` runs its queries through the connection, so `$pdo` has to be assigned
+before it, though not until the driver exists. When it fails, `$pdo` is dropped again; the next
+query would otherwise run on a connection without the required charset or sqlmode.
+
 **The MySQL charset is set twice, in the DSN and by `SET NAMES`, and both are needed.** PDO
 escapes strings for the charset of the DSN, so with a different one on the server a value can
 leave its quotes (GBK, SJIS and others). `SET NAMES` keeps the default collation of the server
@@ -25,6 +29,9 @@ PgSql double-quotes, both doubling), `formatDateTime`/`formatDateInterval`/`form
 `applyLimit`, schema reflection (`getTables`/`getColumns`/`getIndexes`/`getForeignKeys`/
 `getColumnTypes`), `convertException`, and `isSupported` over the `Support*` feature
 constants.
+
+`formatLike` returns a finished SQL literal. MySQL and PgSql escape the wildcards first and quote
+the whole pattern last; a pattern changed after quoting can leave its quotes in a multibyte charset.
 
 **`applyLimit` is the most dialect-divergent piece** — MySQL uses `LIMIT` (with the
 `LIMIT 18446744073709551615 OFFSET` trick for offset-only), PgSql separate `LIMIT`/
@@ -54,7 +61,6 @@ caller's job. The mapping is **per driver** in
 `convertException`: MySQL keys on the numeric error code, PgSql on the SQLSTATE; an
 unrecognized error falls back to a bare `DriverException::from()`. `DriverException::from`
 parses `errorInfo`, or the `SQLSTATE[..] [..] ..` pattern from the message when
-`errorInfo` is absent. Conversion is invoked in the `ResultSet` constructor (which also
-attaches the query string and params) and in `getInsertId`; `connect()`/`quote()` use
-`ConnectionException::from`/`DriverException::from` directly because the driver may not
-exist yet.
+`errorInfo` is absent. Conversion is invoked in `ResultSet` (when the query is executed and when
+its rows are read, attaching the query string and params) and in `getInsertId()` and `quote()`;
+`connect()` uses `ConnectionException::from` directly because the driver does not exist yet.

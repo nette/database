@@ -69,7 +69,8 @@ only on the write side, in the preprocessor.)
 path, which is why SELECT narrowing hangs off it. It: (1) delegates to
 `$this->table->accessColumn($key)` and, if the Selection reports a re-query, pulls
 fresh data from `$this->table[signature]->data`, (2) returns whether the column
-exists.
+exists. A column that does not exist is taken out of `accessedColumns` again: its name may
+come from a user (`$row[$name]`) and would get into the SELECT of the next requests.
 
 ## Cache keys
 
@@ -144,22 +145,54 @@ belongs-to batches), `['referencing']` (backward has-many batches + shared `acce
 by-ref array), so a mutation from one clone is seen by all clones of the same relation
 (they share the learned columns of the whole N+1 batch).
 
+`GroupedSelection::emptyResultSet()` detaches `$data` from the shared slot. Without it
+a selection narrowed after loading would go on returning the rows of the original one.
+
 ## insert()
 
 `Selection::insert(iterable)` handles every form in one method (return type
 `ActiveRow|array|int`, never `null`): a **list, a Selection, or a PK-less table**
 returns the affected-row count (int). A **single associative row** collects the PK
-from the data (an autoincrement part filled from `getInsertId`) and **re-fetches the
+from the data (an autoincrement part filled from `getInsertId`; a sequence knows nothing
+of a key given in the data, so there the given one is used instead) and **re-fetches the
 row eagerly** (`SELECT *` by PK) to return an `ActiveRow` — so a single insert always
-costs a second query. Two fallbacks return early instead — a single-column PK without
-autoincrement absent from the data → int, a composite PK without autoincrement with a
-part missing → the original `$data` array.
+costs a second query. It cannot use `wherePrimary()`, which refuses a composite key
+without the part filled in by a default value of the database. Two fallbacks return
+early instead — a single-column PK without autoincrement absent from the data → int,
+a composite PK without autoincrement with a part missing → the original `$data` array.
 
 All the early-return branches above (int / array) call `clearReferencingCache()`; a
 returned row is also registered into `rows`/`data` if the Selection was already
 executed.
 
+## SqlBuilder: SQL and its parameters
+
+Every clause keeps its own parameters and they are joined in the order of the clauses. As
+a surplus string parameter becomes SQL (see sql-preprocessor.md), three rules hold:
+
+- **only the parameters of the clauses present in the query are passed.** UPDATE and DELETE
+  have fewer clauses than SELECT, hence `getUpdateParameters()` and `getDeleteParameters()`
+  beside `getParameters()`;
+- **a parameter without a placeholder gets one**, `having('SUM(price) >', $min)` as well as
+  `where('price >', $min)`, and more parameters than placeholders are refused. A `?` in a string
+  or comment does not count, the preprocessor skips it too;
+- **a condition refused by an exception leaves nothing behind.** Its parameters join the others
+  only when it is accepted as a whole, the application may go on with the selection.
+
+An empty array in a condition is replaced by an expression that follows the name of the column:
+`IS NULL IS NULL` is always false, `IS NULL IS NOT NULL` (behind `NOT`) always true. They look odd
+on purpose, they **bind tighter than AND, OR and NOT**. The obvious `IS NULL OR TRUE` would cancel
+the conditions next to it. SQL Server knows neither, so an empty array ends with an error there.
+
+`wherePrimary()` and `get()` take an array with string keys only if they are exactly the columns
+of the primary key; other keys would be conditions, that is SQL, and the value often comes from
+a request.
+
 ## update() / delete()
+
+`Selection::update()`/`delete()` refuse a selection with GROUP BY or HAVING, since leaving them out
+would affect more rows. DELETE contains ORDER BY only together with a limit, elsewhere it has no
+meaning and most databases reject it.
 
 `ActiveRow::update($data)` runs UPDATE via `createSelectionInstance()->wherePrimary()`
 then **re-fetches `SELECT *`** into `$this->data` (returns whether it changed).

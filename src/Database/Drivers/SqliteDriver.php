@@ -229,6 +229,11 @@ class SqliteDriver implements Nette\Database\Driver
 		$keys = [];
 		$rows = $this->connection->query('PRAGMA foreign_key_list(?name)', $table);
 		while ($row = $rows->fetch()) {
+			if ($row['to'] === null) { // omitted columns mean the primary key
+				$primary = array_column(array_column($this->getColumns($row['table']), 'vendor'), 'name', 'pk');
+				$row['to'] = $primary[$row['seq'] + 1] ?? null;
+			}
+
 			$keys[] = [
 				'name' => (string) $row['id'], // SQLite does not expose FK names via PRAGMA, synthetic id is used
 				'local' => (string) $row['from'],

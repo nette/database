@@ -336,6 +336,10 @@ class SqlPreprocessor
 	 */
 	private function formatWhere(array $items, string $mode): string
 	{
+		if (!$items && $mode === self::ModeOr) { // it would be met by all rows
+			throw new Nette\InvalidArgumentException('Placeholder ?or expects at least one condition, empty array given.');
+		}
+
 		$default = '1=1';
 		$res = [];
 		$begin = count($this->remaining);

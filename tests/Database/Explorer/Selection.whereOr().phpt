@@ -122,3 +122,13 @@ test('number of values does not matter', function () use ($explorer, $driverName
 		Assert::same([1], $ids(['id = 1', 'id' => []]));
 	}
 });
+
+
+test('no condition is refused', function () use ($explorer) {
+	Assert::exception(
+		fn() => $explorer->table('book')->whereOr([])->delete(),
+		Nette\InvalidArgumentException::class,
+		'At least one condition is expected, empty array given.',
+	);
+	Assert::same(4, $explorer->table('book')->count('*'));
+});

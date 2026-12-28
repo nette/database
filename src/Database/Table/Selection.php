@@ -370,7 +370,10 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 	 */
 	public function whereOr(array $parameters): static
 	{
-		if (count($parameters) < 2) {
+		if (!$parameters) { // it would be met by all rows
+			throw new Nette\InvalidArgumentException('At least one condition is expected, empty array given.');
+
+		} elseif (count($parameters) < 2) {
 			return $this->where($parameters);
 		}
 

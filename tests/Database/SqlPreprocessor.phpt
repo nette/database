@@ -431,6 +431,12 @@ test('empty WHERE conditions array', function () use ($preprocessor) {
 
 	Assert::same(reformat('SELECT id FROM author WHERE (1=1)'), $sql);
 	Assert::same([], $params);
+
+	Assert::exception(
+		fn() => $preprocessor->process(['SELECT id FROM author WHERE ?or', []]),
+		Nette\InvalidArgumentException::class,
+		'Placeholder ?or expects at least one condition, empty array given.',
+	);
 });
 
 

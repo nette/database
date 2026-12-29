@@ -290,3 +290,18 @@ test('lazy row of a class with its own constructor', function () use ($connectio
 	$row = $explorer->table('tag')->insert(['name' => 'custom']);
 	Assert::same('custom', $row->name);
 });
+
+
+if ($driverName === 'mysql') {
+	test('unsigned primary key is an integer as well', function () use ($explorer, $connection) {
+		$connection->query('DROP TABLE IF EXISTS unsigned_key');
+		$connection->query('CREATE TABLE unsigned_key (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(10))');
+		$explorer->getStructure()->rebuild();
+
+		$count = 0;
+		$connection->onQuery[] = function () use (&$count) { $count++; };
+
+		$explorer->table('unsigned_key')->insert(['name' => 'lazy']);
+		Assert::same(1, $count);
+	});
+}

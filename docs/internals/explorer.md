@@ -89,6 +89,12 @@ view is the properties, the array is the DB shape for insert/update round-trips)
 `Explorer::createActiveRow()` (wildcard table map), and optional **camelCase
 property↔column translation**.
 
+The same table comes to `getClassName()` under two names: `table('forum_topic')` passes it as
+the application wrote it, a relation as the conventions give it, which on PostgreSQL is
+`public.forum_topic`. Both have to end in the same class, so a name with a schema is matched
+as it is and then without the schema, first against the exact keys and then against each
+wildcard in declaration order.
+
 The translation contract: **snake_case column names are the canonical language and
 work everywhere, always** — the camelCase spelling is a courtesy overlay accepted on
 top of it, not a replacement. Both spellings of the same column are therefore valid

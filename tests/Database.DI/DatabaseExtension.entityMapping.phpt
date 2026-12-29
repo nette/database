@@ -200,6 +200,60 @@ test('DefaultEntityMapping: schema prefix is stripped in class name', function (
 });
 
 
+test('DefaultEntityMapping: keys without a schema match a table name with it', function () {
+	$mapping = new DefaultEntityMapping([
+		'pp_client' => 'App\Shop\Client',
+		'user' => 'App\*Entity',
+		'forum_*' => 'App\Forum\*Row',
+	]);
+
+	Assert::same('App\Shop\Client', $mapping->getClassName('public.pp_client'));
+	Assert::same('App\UserEntity', $mapping->getClassName('public.user'));
+	Assert::same('App\Forum\TopicRow', $mapping->getClassName('public.forum_topic'));
+	Assert::null($mapping->getClassName('public.unmatched_table'));
+	Assert::null($mapping->getClassName('forum.unmatched_table'));
+});
+
+
+test('DefaultEntityMapping: keys with a schema match only a table name with it', function () {
+	$mapping = new DefaultEntityMapping([
+		'audit.user' => 'App\Audit\User',
+		'user' => 'App\User',
+		'audit.*' => 'App\Audit\*Row',
+		'public.forum_*' => 'App\Forum\*Row',
+	]);
+
+	Assert::same('App\Audit\User', $mapping->getClassName('audit.user'));
+	Assert::same('App\User', $mapping->getClassName('public.user'));
+	Assert::same('App\User', $mapping->getClassName('user'));
+	Assert::same('App\Audit\AccessLogRow', $mapping->getClassName('audit.access_log'));
+	Assert::null($mapping->getClassName('access_log'));
+	Assert::same('App\Forum\TopicRow', $mapping->getClassName('public.forum_topic'));
+	Assert::null($mapping->getClassName('forum_topic'));
+});
+
+
+test('DefaultEntityMapping: exact key without a schema wins over wildcard with it', function () {
+	$mapping = new DefaultEntityMapping([
+		'audit.*' => 'App\Audit\*Row',
+		'user' => 'App\User',
+	]);
+
+	Assert::same('App\User', $mapping->getClassName('audit.user'));
+});
+
+
+test('DefaultEntityMapping: declaration order decides between wildcards with and without a schema', function () {
+	$mapping = new DefaultEntityMapping([
+		'forum_*' => 'App\Forum\*Row',
+		'public.*' => 'App\Entity\*Row',
+	]);
+
+	Assert::same('App\Forum\TopicRow', $mapping->getClassName('public.forum_topic'));
+	Assert::same('App\Entity\UserRow', $mapping->getClassName('public.user'));
+});
+
+
 test('DefaultEntityMapping: wildcard pattern in tables key', function () {
 	$mapping = new DefaultEntityMapping([
 		'forum_*' => 'App\Forum\*Row',

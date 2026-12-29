@@ -32,7 +32,8 @@ final class DefaultEntityMapping implements EntityMapping
 		 * may contain a single '*' wildcard (e.g. 'forum_*'), and a bare '*' acts as a catch-all
 		 * fallback. Class names may contain '*' which is replaced with PascalCase of the captured
 		 * portion (or the full table name for exact keys). Exact keys take precedence; wildcard
-		 * entries are tried in declaration order.
+		 * entries are tried in declaration order. A table name with a schema is matched as it is
+		 * and then without the schema, so a key may name it (e.g. 'audit.*') or leave it out.
 		 */
 		private readonly array $tables = [],
 		/** whether to convert snake_case column names to camelCase properties */
@@ -50,8 +51,10 @@ final class DefaultEntityMapping implements EntityMapping
 
 	public function getClassName(string $table): ?string
 	{
-		if (isset($this->tables[$table])) {
-			return $this->expandClass($this->tables[$table], $table);
+		$bareTable = preg_replace('#^.*\.#', '', $table); // without schema
+		$class = $this->tables[$table] ?? $this->tables[$bareTable] ?? null;
+		if ($class !== null) {
+			return $this->expandClass($class, $bareTable);
 		}
 
 		foreach ($this->tables as $pattern => $class) {
@@ -59,7 +62,7 @@ final class DefaultEntityMapping implements EntityMapping
 				continue;
 			}
 			$regex = '#^' . str_replace('\*', '(.*)', preg_quote($pattern, '#')) . '$#D';
-			if (preg_match($regex, $table, $m)) {
+			if (preg_match($regex, $table, $m) || preg_match($regex, $bareTable, $m)) {
 				return $this->expandClass($class, $m[1]);
 			}
 		}

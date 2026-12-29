@@ -1,5 +1,28 @@
 # Upgrading nette/database
 
+## 3.3.0
+
+- **Deprecated** `Nette\Database\Helpers::createDebugPanel()` (silently deprecated since 3.1.2): use `Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize()`; using the old name triggers E_USER_DEPRECATED (83e41f2f)
+- **Deprecated** `Nette\Database\Helpers::initializeTracy()` (silently deprecated since 3.1.5): use `Nette\Bridges\DatabaseTracy\ConnectionPanel::initialize()`; using the old name triggers E_USER_DEPRECATED (83e41f2f)
+- **Deprecated** passing a list of rows or a `Nette\Database\Table\Selection` to `Nette\Database\Table\Selection::insert()`: use `Nette\Database\Table\Selection::insertMany()`, which takes the same data and returns the number of affected rows; using the old form triggers E_USER_DEPRECATED (ae9fd970)
+- **Deprecated** passing a list of rows or a `Nette\Database\Table\Selection` to `Nette\Database\Table\GroupedSelection::insert()`: use `Nette\Database\Table\GroupedSelection::insertMany()`, which takes the same data and returns the number of affected rows; using the old form triggers E_USER_DEPRECATED (ae9fd970)
+- **Signature** `Nette\Bridges\DatabaseTracy\ConnectionPanel::__construct()`: the `$blueScreen` parameter was removed; drop the second argument (76620340)
+- **Signature** `Nette\Database\Driver::getColumns()`: every returned column must contain the `scale` key (`?int`); affects custom implementations (fb3004a2)
+- **Signature** `Nette\Database\Table\Selection::insert()` returns `ActiveRow|int|null` instead of `ActiveRow|array|int`; a single row that cannot be identified by its primary key (a table without one, a composite key missing a part) yields `null`; previously the number of affected rows or the input array was returned (99932150)
+- **Signature** `Nette\Database\Table\GroupedSelection::insert()` returns `ActiveRow|int|null` instead of `ActiveRow|array|int`; a single row that cannot be identified by its primary key yields `null`; previously the number of affected rows or the input array was returned (99932150)
+- **Signature** `Nette\Database\Table\ActiveRow`: protected methods `column()` and `enum()` were added; affects subclasses declaring methods of these names (651dedf2)
+- **Changed** `Nette\Database\Table\Selection::insert()` returns, for a row with an integer primary key, a `Nette\Database\Table\ActiveRow` holding only the key, which fetches the other columns on first access, so reading them after the row was deleted or the transaction rolled back throws `Nette\InvalidStateException`; previously the whole row was fetched right after the insert (99932150)
+- **Changed** `Nette\Database\Table\ActiveRow::__construct()` calls `Nette\Database\Table\Selection::getExplorer()`; previously it only stored the selection; affects tests passing a mock of it (7e5f4a58)
+- **Changed** `Nette\Database\Table\Selection::update()` on a selection with `order()` delimits the names in ORDER BY as the other queries do; previously they were left as written; a lowercase keyword such as `desc` must be written in uppercase (7e5f4a58)
+- **Changed** `Nette\Database\Table\GroupedSelection::aggregation()` and so `min()`, `max()` and `sum()` return `null` for a group without rows; previously `0`; `count()` still returns `0` (b599b5c3)
+- **Changed** `Nette\Database\Table\Selection::whereOr()` throws `Nette\InvalidArgumentException` for an empty array; previously it added no condition, so all rows were matched; leave the call out in that case (4c90fdf1)
+- **Changed** the `?or` placeholder throws `Nette\InvalidArgumentException` for an empty array; previously all rows were matched (4c90fdf1)
+- **Changed** `Nette\Database\Connection::query()` binds the values also in queries beginning with `WITH` or a comment; previously they were written into the SQL; PostgreSQL now derives their types from the place they are used in, as in other queries, so a float compared with an integer column needs a cast (`?::numeric`) and `SELECT ?` returns a string (172d1396)
+- **Changed** `Nette\Database\Connection::connect()` throws `Nette\NotSupportedException` for a MySQL connection in SQL mode NO_BACKSLASH_ESCAPES, whether it comes from the option or from the server; set a different mode by the option `sqlmode` (683c4d4b)
+- **Changed** `Nette\Database\ResultSet::fetch()` consumes the row, so a following `fetchAll()` or `foreach` starts with the next one; previously the row taken by `fetch()` was handed out again by the iterator (ec45a62e)
+- **Changed** the `?values` placeholder of a multi-insert triggers E_USER_WARNING for a row missing a column of the first row or having a column the first row lacks; previously the missing value was filled with NULL and the extra column silently dropped (d13417b2)
+- **Changed** `Nette\Database\Drivers\SqliteDriver::getColumns()` reports a sole `INTEGER PRIMARY KEY` column as `autoincrement` also without the `AUTOINCREMENT` keyword, so `Nette\Database\Table\Selection::insert()` into such a table returns the inserted row; previously the number of inserted rows (9c4e6efa)
+
 ## 3.2.11
 
 - **Changed** `Nette\Database\Table\Selection::update()` throws `Nette\InvalidStateException` on a selection with `group()` or `having()`; previously these were ignored and more rows were updated (4b9ef2f8)

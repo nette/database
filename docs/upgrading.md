@@ -1,5 +1,16 @@
 # Upgrading nette/database
 
+## 3.2.11
+
+- **Changed** `Nette\Database\Table\Selection::update()` throws `Nette\InvalidStateException` on a selection with `group()` or `having()`; previously these were ignored and more rows were updated (4b9ef2f8)
+- **Changed** `Nette\Database\Table\Selection::delete()` throws `Nette\InvalidStateException` on a selection with `group()` or `having()` and respects `order()` when `limit()` is set; previously these were ignored and other rows were deleted (4b9ef2f8)
+- **Changed** `Nette\Database\Connection::quote()` throws `Nette\Database\DriverException` for a string not valid in the charset of PostgreSQL; previously a `TypeError` was raised (922030e3)
+- **Changed** `Nette\Database\ResultSet::fetch()` throws `Nette\Database\DriverException` when the database fails while reading a row (SQLite, unbuffered MySQL); previously its parent `PDOException` (a5743b2d)
+- **Changed** `Nette\Database\ResultSet::fetch()` returns a date that PHP cannot represent (infinity, BC, a zero month or day, a year above 9999) as a string; previously an exception was thrown or the date became a different one (d3272202)
+- **Changed** `Nette\Database\ResultSet::fetch()` returns text in an integer column of SQLite as a string; previously a `TypeError` was raised or the leading number was returned (1ee65a0e)
+- **Changed** `Nette\Database\Drivers\MySqlDriver::formatDateInterval()` keeps the fraction of a second; previously it was dropped (d0f4139a)
+- **Changed** `Nette\Database\Drivers\SqliteDriver::getColumns()` also lists generated columns on SQLite 3.26+; previously they were omitted (2f6cc1ac)
+
 ## 3.2.10
 
 - **Renamed** the `length` key in the result of `Nette\Database\Helpers::parseColumnType()` → `size`; the old name was removed (5e04db8f)
@@ -103,6 +114,21 @@
 - **Changed** `Nette\Database\Helpers::normalizeRow()` gives a TIME column the date part 0001-01-01; previously it used today's date (marked @internal) (20dabde1)
 - **Changed** `Nette\Database\Helpers::detectType()` classifies DECIMAL, NUMERIC and MONEY columns as `Nette\Database\IStructure::FIELD_DECIMAL`; previously as `Nette\Database\IStructure::FIELD_FLOAT`; the normalized value is still a float, but code comparing the detected type no longer matches (marked @internal) (39f98a8c)
 - **Changed** `Nette\Database\Drivers\MySqlDriver::getColumnTypes()` returns a DECIMAL column with precision 0 as `int` (91eb6fc7)
+
+## 3.1.10
+
+- **Changed** the `?` placeholder throws `Nette\InvalidArgumentException` for an array with string keys unless it is right after a keyword, as in `WHERE ?`, `AND ?`, `SET ?` or `INSERT INTO author ?`; previously the array was expanded anywhere, even in `id = ?`, and its keys became part of the SQL; write the mode explicitly in other places, for example `SET a = 1, ?set`, `ORDER BY ?name, ?order` or `NOT ?and`; also in 3.2.11 (f5d1ceba)
+- **Changed** an array after `AND` or `OR` is expanded to conditions as after `WHERE`, so `null` generates `IS NULL` and a list `IN (...)`; previously to assignments, where `null` matched no row; also in 3.2.11 (f5d1ceba)
+- **Changed** `Nette\Database\Table\Selection::get()` throws `Nette\InvalidArgumentException` for an array with string keys other than exactly the columns of the primary key; previously the array was taken as any conditions; use `where()` and `fetch()` for other conditions; also in 3.2.11 (5eaea55f)
+- **Changed** `Nette\Database\Table\Selection::wherePrimary()` throws `Nette\InvalidArgumentException` for an array with string keys other than exactly the columns of the primary key; previously the array was taken as any conditions; use `where()` for other conditions; also in 3.2.11 (5eaea55f)
+- **Changed** `Nette\Database\Table\Selection::select()` binds a parameter without a placeholder as a value at the end, as `where()` does, and throws `Nette\InvalidArgumentException` when there are more parameters than placeholders; previously a parameter could become part of the SQL; also in 3.2.11 (7d6d81a7)
+- **Changed** `Nette\Database\Table\Selection::group()` binds a parameter without a placeholder as a value at the end, as `where()` does, and throws `Nette\InvalidArgumentException` when there are more parameters than placeholders; previously a parameter could become part of the SQL; also in 3.2.11 (7d6d81a7)
+- **Changed** `Nette\Database\Table\Selection::having()` binds a parameter without a placeholder as a value at the end, as `where()` does, and throws `Nette\InvalidArgumentException` when there are more parameters than placeholders; previously a parameter could become part of the SQL; also in 3.2.11 (7d6d81a7)
+- **Changed** `Nette\Database\Table\Selection::order()` binds a parameter without a placeholder as a value at the end, as `where()` does, and throws `Nette\InvalidArgumentException` when there are more parameters than placeholders; previously a parameter could become part of the SQL; write `order('title DESC')` instead of `order('title', 'DESC')`; also in 3.2.11 (7d6d81a7)
+- **Changed** `Nette\Database\Table\Selection::query()` is no longer called by `delete()`; affects subclasses overriding it; also in 3.2.11 (91d1f526)
+- **Changed** `Nette\Database\Connection::connect()` throws `Nette\NotSupportedException` for a MySQL connection in charset gb18030 when PHP lacks the fix of CVE-2026-151070 (8.2.37, 8.3.38, 8.4.29, 8.5.14, 8.6.1) and in big5 on PHP before 8.0.21 and 8.1.8; update PHP or use utf8mb4; also in 3.2.11 (c426050a)
+- **Changed** `Nette\Database\Connection::quote()` doubles apostrophes in MySQL; previously they were escaped by a backslash; also in 3.2.11 (4c30fa57)
+- **Config** `database.options.charset`: the charset is also passed to PDO in place of the one in `dsn`; set the option to an empty string to keep the charset of `dsn`; also in 3.2.11 (d2b2c5a7)
 
 ## 3.1.5
 

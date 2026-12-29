@@ -11,7 +11,7 @@ require __DIR__ . '/../bootstrap.php';
 
 
 test('quoted text next to a placeholder stays a text', function () {
-	foreach ([[], ['sqlmode' => 'NO_BACKSLASH_ESCAPES'], ['charset' => 'gbk']] as $options) {
+	foreach ([[], ['charset' => 'gbk']] as $options) {
 		$connection = connectToDB($options)->getConnection();
 		foreach (["it's ?", "x' ?name", "a\\' ? ' ?name", "a\\\\' ?", "\\' ?", "'", "''", "\0'?"] as $text) {
 			$sql = 'SELECT ' . $connection->quote($text) . ', ?';

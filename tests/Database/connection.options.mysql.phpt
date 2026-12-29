@@ -31,6 +31,27 @@ test('custom sqlmode', function () {
 });
 
 
+test('mode NO_BACKSLASH_ESCAPES is refused', function () {
+	$args = Tester\Environment::loadData();
+	$connect = fn(array $options) => new Nette\Database\Connection($args['dsn'], $args['username'], $args['password'], $options);
+	$asServerDefault = [Pdo\Mysql::ATTR_INIT_COMMAND => "SET sql_mode='NO_BACKSLASH_ESCAPES'"];
+	foreach ([
+		['sqlmode' => 'NO_BACKSLASH_ESCAPES'],
+		['sqlmode' => 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES', 'charset' => 'gbk'],
+		$asServerDefault,
+		$asServerDefault + ['charset' => ''],
+	] as $options) {
+		Assert::exception(
+			fn() => $connect($options),
+			Nette\NotSupportedException::class,
+			"PDO does not work safely in SQL mode NO_BACKSLASH_ESCAPES, set a different one by option 'sqlmode'.",
+		);
+	}
+
+	Assert::same('', $connect($asServerDefault + ['sqlmode' => ''])->fetchField('SELECT @@sql_mode'));
+});
+
+
 test('connection that could not be set up is not used', function () {
 	$args = Tester\Environment::loadData();
 	$connection = new Nette\Database\Connection($args['dsn'], $args['username'], $args['password'], ['lazy' => true, 'sqlmode' => 'FOO']);

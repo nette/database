@@ -45,8 +45,9 @@ escapes**. That is why `Connection::quote()` doubles apostrophes even in MySQL, 
 returns `\'`: otherwise a `?` in a quoted text would become a placeholder.
 
 The parser of placeholders in PDO is the opposite, for MySQL it takes a backslash for an escape
-regardless of `sql_mode`. With `NO_BACKSLASH_ESCAPES` a text from `quote()` next to a bound `?` is
-therefore not safe, whatever the preprocessor does; that mode is not supported.
+regardless of `sql_mode`. With `NO_BACKSLASH_ESCAPES` a text from `quote()` next to a bound `?` would
+therefore not be safe, whatever the preprocessor does. After a stored procedure that changes `sql_mode`
+PDO even escapes bound values for the wrong mode. So `MySqlDriver` refuses to connect in that mode.
 
 ## Value formatting
 

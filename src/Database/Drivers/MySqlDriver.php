@@ -47,6 +47,10 @@ class MySqlDriver implements Nette\Database\Driver
 		}
 
 		$pdo = $connection->getPdo();
+		if ($pdo->quote("'") === "''''") { // PDO always takes a backslash for an escape when looking for placeholders
+			throw new Nette\NotSupportedException("PDO does not work safely in SQL mode NO_BACKSLASH_ESCAPES, set a different one by option 'sqlmode'.");
+		}
+
 		// \x81\ is a single character here, yet PDO puts such a backslash before an apostrophe (CVE-2026-151070)
 		if ($pdo->quote("\x81\\") === "'\x81\\'" && $pdo->quote("\x81'") === "'\x81\\''") {
 			throw new Nette\NotSupportedException('PHP ' . PHP_VERSION . ' does not escape strings safely in charset gb18030, update it or use utf8mb4.');

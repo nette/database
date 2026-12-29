@@ -871,11 +871,14 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 			}
 		}
 
-		// First check sequence
+		// First check sequence, it does not know a key given in the data
 		if (!empty($primarySequenceName) && $primaryAutoincrementKey) {
-			$primaryKey[$primaryAutoincrementKey] = $this->explorer->getInsertId(
-				$this->explorer->getConnection()->getDriver()->delimite($primarySequenceName),
-			);
+			$given = $primaryKey[$primaryAutoincrementKey] ?? null;
+			if ($given === null || $given instanceof Nette\Database\SqlLiteral) {
+				$primaryKey[$primaryAutoincrementKey] = $this->explorer->getInsertId(
+					$this->explorer->getConnection()->getDriver()->delimite($primarySequenceName),
+				);
+			}
 
 		// Autoincrement primary without sequence
 		} elseif ($primaryAutoincrementKey) {

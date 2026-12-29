@@ -49,6 +49,28 @@ test('insert with an empty Traversable is a row of defaults, not an empty bulk',
 	Assert::null($row->note);
 });
 
+// SQL Server does not allow to insert into identity column
+if ($driverName !== 'sqlsrv') {
+	test('insert with explicitly given value of an autoincrement primary key', function () use ($explorer) {
+		$row = $explorer->table('simple_pk_autoincrement')->insert([
+			'identifier1' => 1000,
+			'note' => 'explicit',
+		]);
+
+		Assert::same(1000, $row->identifier1);
+		Assert::same('explicit', $row->note);
+	});
+
+	test('insert with an autoincrement primary key given as a literal', function () use ($driverName, $explorer) {
+		$row = $explorer->table('simple_pk_autoincrement')->insert([
+			'identifier1' => $explorer->literal($driverName === 'sqlite' ? 'NULL' : 'DEFAULT'),
+			'note' => 'literal',
+		]);
+
+		Assert::same('literal', $row->note);
+	});
+}
+
 test('insert into table with simple primary index (no autoincrement)', function () use ($explorer) {
 	$simplePkNoAutoincrementResult = $explorer->table('simple_pk_no_autoincrement')->insert([
 		'identifier1' => 100,

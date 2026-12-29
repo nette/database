@@ -281,3 +281,16 @@ test('', function () use ($driverName, $explorer, $connection, $structure) {
 		throw $e->getPrevious();
 	}, LogicException::class, "Table 'book_tag' does not have a primary key.");
 });
+
+
+test('refused condition leaves nothing in the query', function () use ($explorer) {
+	$books = $explorer->table('book')->where('id > ?', 0);
+	for ($i = 0; $i < 2; $i++) { // it is refused every time
+		Assert::exception(function () use ($books) {
+			$books->where('id BETWEEN ? AND ?', 'UNION SELECT 1', [2]);
+		}, Nette\InvalidArgumentException::class, 'Column operator does not accept array argument.');
+	}
+
+	Assert::same(reformat('SELECT * FROM [book] WHERE ([id] > ?)'), $books->getSql());
+	Assert::same([0], $books->getSqlBuilder()->getParameters());
+});

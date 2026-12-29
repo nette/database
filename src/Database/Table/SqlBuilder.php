@@ -328,7 +328,8 @@ class SqlBuilder
 			return false;
 		}
 
-		$this->conditions[$hash] = $condition;
+		$source = $condition;
+		$accepted = []; // joined to the others at the end, a refused condition must leave nothing in the query
 		$placeholderCount = substr_count($condition, '?');
 		if ($placeholderCount > 1 && count($params) === 1 && is_array($params[0])) {
 			$params = $params[0];
@@ -409,17 +410,17 @@ class SqlBuilder
 						$arg = null;
 					} else {
 						$replace = $match[2][0] . '(?)';
-						$conditionsParameters[] = $arg;
+						$accepted[] = $arg;
 					}
 				}
 			} elseif ($arg instanceof SqlLiteral) {
-				$conditionsParameters[] = $arg;
+				$accepted[] = $arg;
 			} else {
 				if (!$hasOperator) {
 					$replace = '= ?';
 				}
 
-				$conditionsParameters[] = $arg;
+				$accepted[] = $arg;
 			}
 
 			if ($replace) {
@@ -432,7 +433,12 @@ class SqlBuilder
 			}
 		}
 
+		$this->conditions[$hash] = $source;
 		$conditions[] = $condition;
+		foreach ($accepted as $param) {
+			$conditionsParameters[] = $param;
+		}
+
 		return true;
 	}
 

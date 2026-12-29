@@ -10,7 +10,6 @@ namespace Nette\Database;
 
 /**
  * Resolves ActiveRow subclass for each table name using an explicit table map with wildcards.
- * @internal
  */
 final class DefaultEntityMapping implements EntityMapping
 {

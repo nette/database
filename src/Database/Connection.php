@@ -255,11 +255,21 @@ class Connection
 			$this->beginTransaction();
 		}
 
-		$this->transactionDepth++;
 		try {
-			$res = $callback($this);
+			$this->transactionDepth++;
+			try {
+				$res = $callback($this);
+			} finally {
+				$this->transactionDepth--;
+			}
+
+			if ($this->transactionDepth === 0) {
+				$this->commit();
+			}
+
+			return $res;
+
 		} catch (\Throwable $e) {
-			$this->transactionDepth--;
 			if ($this->transactionDepth === 0) {
 				try {
 					$this->rollBack();
@@ -270,13 +280,6 @@ class Connection
 
 			throw $e;
 		}
-
-		$this->transactionDepth--;
-		if ($this->transactionDepth === 0) {
-			$this->commit();
-		}
-
-		return $res;
 	}
 
 

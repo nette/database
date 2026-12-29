@@ -112,6 +112,22 @@ test('beginTransaction(), commit() & rollBack() calls are forbidden in transacti
 });
 
 
+test('failed COMMIT rolls the transaction back', function () {
+	$connection = new Connection('sqlite::memory:');
+	$connection->query('PRAGMA foreign_keys = ON');
+	$connection->query('CREATE TABLE parent (id INTEGER PRIMARY KEY)');
+	$connection->query('CREATE TABLE child (parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)');
+
+	Assert::exception(
+		fn() => $connection->transaction(fn() => $connection->query('INSERT INTO child VALUES (1)')),
+		Nette\Database\ForeignKeyConstraintViolationException::class,
+		'%a%FOREIGN KEY constraint failed',
+	);
+	Assert::false($connection->getPdo()->inTransaction());
+	Assert::same(0, $connection->fetchField('SELECT COUNT(*) FROM child'));
+});
+
+
 test('failed ROLLBACK does not mask the original exception', function () use ($connection) {
 	Assert::exception(
 		fn() => $connection->transaction(function (Connection $connection) {

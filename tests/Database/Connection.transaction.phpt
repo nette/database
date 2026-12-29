@@ -90,6 +90,22 @@ test('nested transaction() call success', function () use ($connection) {
 });
 
 
+test('failed COMMIT rolls the transaction back', function () {
+	$connection = new Connection('sqlite::memory:');
+	$connection->query('PRAGMA foreign_keys = ON');
+	$connection->query('CREATE TABLE parent (id INTEGER PRIMARY KEY)');
+	$connection->query('CREATE TABLE child (parent_id INTEGER REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)');
+
+	Assert::exception(function () use ($connection) {
+		$connection->transaction(function () use ($connection) {
+			$connection->query('INSERT INTO child VALUES (1)');
+		});
+	}, Nette\Database\ForeignKeyConstraintViolationException::class, '%a%FOREIGN KEY constraint failed');
+	Assert::false($connection->getPdo()->inTransaction());
+	Assert::same(0, $connection->fetchField('SELECT COUNT(*) FROM child'));
+});
+
+
 test('beginTransaction(), commit() & rollBack() calls are forbidden in transaction()', function () use ($connection) {
 	Assert::exception(function () use ($connection) {
 		$connection->transaction(function (Connection $connection) {

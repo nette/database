@@ -233,7 +233,16 @@ class Connection
 
 		$this->transactionDepth--;
 		if ($this->transactionDepth === 0) {
-			$this->commit();
+			try {
+				$this->commit();
+			} catch (\Throwable $e) {
+				try {
+					$this->rollback();
+				} catch (\Throwable $ignored) { // the database may have ended the transaction itself
+				}
+
+				throw $e;
+			}
 		}
 
 		return $res;

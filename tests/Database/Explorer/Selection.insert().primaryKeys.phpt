@@ -31,6 +31,28 @@ test('Insert into table with simple primary index (autoincrement)', function () 
 	Assert::equal('Some note here 2', $simplePkAutoincrementResult2->note);
 });
 
+// SQL Server does not allow to insert into identity column
+if ($driverName !== 'sqlsrv') {
+	test('Insert with explicitly given value of an autoincrement primary key', function () use ($explorer) {
+		$row = $explorer->table('simple_pk_autoincrement')->insert([
+			'identifier1' => 1000,
+			'note' => 'explicit',
+		]);
+
+		Assert::equal(1000, $row->identifier1);
+		Assert::equal('explicit', $row->note);
+	});
+
+	test('Insert with an autoincrement primary key given as a literal', function () use ($driverName, $explorer) {
+		$row = $explorer->table('simple_pk_autoincrement')->insert([
+			'identifier1' => $explorer::literal($driverName === 'sqlite' ? 'NULL' : 'DEFAULT'),
+			'note' => 'literal',
+		]);
+
+		Assert::equal('literal', $row->note);
+	});
+}
+
 test('Insert into table with simple primary index (no autoincrement)', function () use ($explorer) {
 	$simplePkNoAutoincrementResult = $explorer->table('simple_pk_no_autoincrement')->insert([
 		'identifier1' => 100,

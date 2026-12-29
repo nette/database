@@ -344,3 +344,18 @@ test('hash of the query differs by the text of joinWhere()', function () use ($e
 	Assert::notSame($getHash(':book.id > ?'), $getHash(':book.id < ?'));
 	Assert::same($getHash(':book.id > ?'), $getHash(':book.id > ?'));
 });
+
+
+test('refused condition leaves nothing in the query', function () use ($explorer) {
+	$books = $explorer->table('book')->where('id > ?', 0);
+	for ($i = 0; $i < 2; $i++) { // it is refused every time
+		Assert::exception(
+			fn() => $books->where('id BETWEEN ? AND ?', 'UNION SELECT 1', [2]),
+			Nette\InvalidArgumentException::class,
+			'Column operator does not accept array argument.',
+		);
+	}
+
+	Assert::same(reformat('SELECT * FROM [book] WHERE ([id] > ?)'), $books->getSql());
+	Assert::same([0], $books->getSqlBuilder()->getParameters());
+});

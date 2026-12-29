@@ -145,11 +145,9 @@ class ActiveRow implements \IteratorAggregate, IRow
 	 */
 	public function ref(string $key, ?string $throughColumn = null): ?self
 	{
-		if ($throughColumn && $this->entityMapping) {
-			$throughColumn = $this->entityMapping->getColumnName($throughColumn);
-		}
-
-		$row = $this->table->getReferencedTable($this, $key, $throughColumn);
+		$row = $throughColumn
+			? $this->table->getReferencedTable($this, $key, $this->entityMapping?->getColumnName($throughColumn) ?? $throughColumn)
+			: $this->table->getReferencedTable($this, $this->entityMapping?->getColumnName($key) ?? $key);
 		if ($row === false) {
 			throw new Nette\MemberAccessException("No reference found for \${$this->table->getName()}->ref($key).");
 		}
@@ -347,9 +345,9 @@ class ActiveRow implements \IteratorAggregate, IRow
 			return $this->data[$column];
 		}
 
-		$referenced = $this->table->getReferencedTable($this, $key);
+		$referenced = $this->table->getReferencedTable($this, $column);
 		if ($referenced !== false) {
-			$this->accessColumn($key, selectColumn: false);
+			$this->accessColumn($column, selectColumn: false);
 			return $referenced;
 		}
 
@@ -370,9 +368,9 @@ class ActiveRow implements \IteratorAggregate, IRow
 			return isset($this->data[$column]);
 		}
 
-		$referenced = $this->table->getReferencedTable($this, $key);
+		$referenced = $this->table->getReferencedTable($this, $column);
 		if ($referenced !== false) {
-			$this->accessColumn($key, selectColumn: false);
+			$this->accessColumn($column, selectColumn: false);
 			return (bool) $referenced;
 		}
 

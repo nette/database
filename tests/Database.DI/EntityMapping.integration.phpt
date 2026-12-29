@@ -224,6 +224,45 @@ test('column of a relation is accepted in both spellings', function () {
 });
 
 
+test('relation is accepted in both spellings', function () {
+	$explorer = createExplorer(new DefaultEntityMapping(camelCase: true));
+	$connection = $explorer->getConnection();
+	$connection->query('CREATE TABLE trafficSource (id INTEGER PRIMARY KEY, name TEXT NOT NULL)'); // the name of a table is not translated
+	$connection->query('CREATE TABLE visit (
+		id INTEGER PRIMARY KEY,
+		traffic_source_id INTEGER REFERENCES trafficSource (id)
+	)');
+	$connection->query("INSERT INTO trafficSource VALUES (1, 'newsletter')");
+	$connection->query('INSERT INTO visit VALUES (1, 1), (2, NULL)');
+
+	$visit = $explorer->table('visit')->get(1);
+	Assert::same('newsletter', $visit->trafficSource->name);
+	Assert::same('newsletter', $visit->traffic_source->name);
+	Assert::true(isset($visit->trafficSource));
+	Assert::true(isset($visit->traffic_source));
+	Assert::same('newsletter', $visit->ref('trafficSource')->name);
+	Assert::same('newsletter', $visit->ref('traffic_source')->name);
+	Assert::same('newsletter', $visit->ref('trafficSource', 'trafficSourceId')->name);
+
+	$visit = $explorer->table('visit')->get(2);
+	Assert::null($visit->trafficSource);
+	Assert::false(isset($visit->trafficSource));
+	Assert::null($visit->ref('trafficSource'));
+
+	Assert::false(isset($visit->trafficTarget));
+	Assert::exception(
+		fn() => $visit->trafficTarget,
+		Nette\MemberAccessException::class,
+		"Cannot read an undeclared column 'trafficTarget'.",
+	);
+	Assert::exception(
+		fn() => $visit->ref('trafficTarget'),
+		Nette\MemberAccessException::class,
+		'No reference found for $visit->ref(trafficTarget).',
+	);
+});
+
+
 test('Selection::insert translates property keys', function () {
 	$explorer = createExplorer(new UpperCaseMapping);
 	$row = $explorer->table('user_account')->insert([

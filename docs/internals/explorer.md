@@ -103,13 +103,16 @@ meaning. Enforcing one dialect per codebase is a job for static analysis, not fo
 the runtime.
 
 Where the overlay applies (each call site translates independently — coverage of the
-table API is total): row reads (`__get`/`__isset`), `toArray()` keys (column→property
-direction), data keys of `insert()`/`insertMany()`/`update()` including compound
+table API is total): row reads (`__get`/`__isset`), both of columns and of relations
+(`$row->trafficSource` leads through `traffic_source_id`), `ref()`, `toArray()` keys
+(column→property direction), data keys of `insert()`/`insertMany()`/`update()` including compound
 operator suffixes (`fooBar+=`), and identifiers inside SQL fragments passed to
 `where()`/`select()`/`order()`/`group()` etc. In fragments the translation runs inside
 `SqlBuilder`'s delimiting pass: ALL-UPPERCASE words are skipped (treated as SQL
 keywords) and in dotted paths **only the last segment** is translated — preceding
 segments are table names or aliases, which live in DB language and are never mapped.
+For the same reason the first argument of `ref()` is translated only when it stands
+alone and names a relation; next to a column (`ref('user', 'authorId')`) it is a table.
 
 Boundaries and traps:
 

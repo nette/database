@@ -3,6 +3,8 @@ parameters:
 
 	paths:
 		- src
+		- tools
+		- bin/database-entities
 
 	excludePaths:
 		- src/compatibility.php

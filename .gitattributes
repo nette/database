@@ -11,3 +11,4 @@ tests/          export-ignore
 *               text=auto
 *.php*          diff=php
 *.sh            text eol=lf
+bin/database-entities  text eol=lf

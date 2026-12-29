@@ -37,6 +37,7 @@
 		}
 	},
 	"minimum-stability": "dev",
+	"bin": ["bin/database-entities"],
 	"scripts": {
 		"phpstan": "phpstan analyse",
 		"tester": "tester tests -s"

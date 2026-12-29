@@ -13,3 +13,8 @@ worlds — the low-level core and the Explorer (ActiveRow) layer — so split by
 - **[results-and-types.md](results-and-types.md)** — `ResultSet` and the DB→PHP
   value normalization.
 - **[transactions.md](transactions.md)** — `transaction()`, nesting, and retries.
+
+Apart from both stands the tool for users of the Explorer, `bin/database-entities`:
+
+- **[entity-generator.md](entity-generator.md)** — annotations of row classes generated from
+  the database: where the types come from and what may change in a class.

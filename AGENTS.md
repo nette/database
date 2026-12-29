@@ -80,6 +80,10 @@ aren't up yet, not a broken test.
   `transaction()` issues a real BEGIN/COMMIT/ROLLBACK; there is no partial rollback.
   There is no `TypeConverter` class either (DB->PHP conversion is
   `Helpers::normalizeRow`). Don't document designed-but-absent features as present.
+- **`bin/` and `tools/` ship to users.** `bin/database-entities` writes the `@property-read`
+  lines of row classes according to the database; its command line, output and exit codes are a
+  public contract, it has no dependencies of its own and the rest of a class must stay byte for
+  byte. See `docs/internals/entity-generator.md`.
 - **Array expansion is a mass-assignment surface.** Passing raw user input as the
   array to `insert`/`update`/`where` lets an attacker set arbitrary columns and
   inject operators/SQL via keys - always whitelist columns first. Full guidance is

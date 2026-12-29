@@ -162,4 +162,10 @@ SELECT `book_id`, `tag_id` FROM `book_tag` WHERE (`book_tag`.`book_id` IN (1, 4,
 SELECT `id`, `name` FROM `tag` WHERE (`tag`.`id` IN (21, 22, 23))
 ```
 
+Rows can be instances of your own classes with annotated columns, which editors, PHPStan and AI agents understand. A tool in the package creates these classes and keeps them in line with the database; its first argument is a PHP file that returns the `Explorer` of your application, and with `--check` it only reports the differences:
+
+```
+php vendor/bin/database-entities bin/explorer.php app/Entity
+```
+
 [Continue…](https://doc.nette.org/database-explorer).

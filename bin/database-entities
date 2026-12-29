@@ -1,0 +1,125 @@
+#!/usr/bin/env php
+<?php declare(strict_types=1);
+
+/**
+ * Creates row classes and updates the properties annotated in them according to the database.
+ */
+
+namespace Nette\Database\Tools;
+
+use Nette\Database\Explorer;
+use Nette\DI\Container;
+use function array_slice, count, dirname, in_array, strlen;
+
+require __DIR__ . '/../tools/entity-generator/EntityGenerator.php';
+
+exit(run(array_slice($argv ?? [], 1)));
+
+
+/** @param  list<string>  $args */
+function run(array $args): int
+{
+	$help = in_array('--help', $args, strict: true);
+	$check = in_array('--check', $args, strict: true);
+	$args = array_values(array_diff($args, ['--check']));
+	if ($help || !$args || count($args) > 2 || preg_grep('~^-~', $args)) {
+		fwrite($help ? STDOUT : STDERR, <<<'XX'
+			Usage: database-entities <explorer> [<directory>] [--check]
+
+			  <explorer>   PHP file that returns Nette\Database\Explorer or Nette\DI\Container of the application
+			  <directory>  where to create classes for tables that have none; without it only existing classes are updated
+			  --check      writes nothing, just prints the differences and ends with code 1 if there are any
+
+			XX);
+		return $help ? 0 : 2;
+	}
+
+	try {
+		$explorer = loadExplorer($args[0]); // brings the autoloader, the generator cannot be created before it
+		$generator = new EntityGenerator($explorer, $args[1] ?? null);
+		$changes = $generator->findChanges();
+		foreach ($changes as $entity) {
+			if (!$check) {
+				$entity->save();
+			}
+			echo describeChange($entity, $check), "\n";
+		}
+
+		echo summarizeChanges($changes, $check), "\n";
+		if (!isset($args[1]) && ($missing = count($generator->findMissingClasses()))) {
+			echo "Tables without a class: $missing. Add a directory to the command to create them.\n";
+		}
+
+		if ($generator->sharedClasses) {
+			echo 'Left alone, because they belong to more tables: ' . implode(', ', $generator->sharedClasses) . ".\n";
+		}
+	} catch (\Throwable $e) {
+		$own = [__DIR__, realpath(__DIR__ . '/../tools/entity-generator')];
+		$place = in_array(dirname($e->getFile()), $own, strict: true) ? '' : " in {$e->getFile()}:{$e->getLine()}";
+		fwrite(STDERR, "Error: {$e->getMessage()}$place\n");
+		return 2;
+	}
+
+	return $check && $changes ? 1 : 0;
+}
+
+
+function loadExplorer(string $path): Explorer
+{
+	$file = is_file($path)
+		? realpath($path)
+		: throw new \RuntimeException("File '$path' does not exist.");
+	$result = (static fn() => require $file)();
+	$explorer = $result instanceof Container
+		? $result->getByType(Explorer::class)
+		: $result;
+	return $explorer instanceof Explorer
+		? $explorer
+		: throw new \RuntimeException(
+			"File '$path' must return Nette\\Database\\Explorer or Nette\\DI\\Container, but it "
+			. ($result === 1 ? 'does not return anything' : 'returned ' . get_debug_type($result)) . '.',
+		);
+}
+
+
+/**
+ * Returns for example 'Updated UserRow.php: added ?int $age; removed string $phone; changed $price from int to float'.
+ */
+function describeChange(EntityClass $entity, bool $check): string
+{
+	$file = strtr($entity->file, '\\', '/');
+	$root = strtr(getcwd() . '/', '\\', '/');
+	$file = str_starts_with($file, $root) ? substr($file, strlen($root)) : $file;
+	if ($entity->new) {
+		return ($check ? 'Missing ' : 'Created ') . $file;
+	}
+
+	$details = [];
+	[$add, $remove, $change] = $check ? ['add', 'remove', 'change'] : ['added', 'removed', 'changed'];
+	foreach ($entity->added as $name => $type) {
+		$details[$add][] = "$type \$$name";
+	}
+	foreach ($entity->removed as $name => $type) {
+		$details[$remove][] = ltrim("$type \$$name");
+	}
+	foreach ($entity->changed as $name => [$old, $new]) {
+		$details[$change][] = "\$$name from " . ($old ?: 'nothing') . " to $new";
+	}
+
+	$details = array_map(fn(string $verb, array $items) => $verb . ' ' . implode(', ', $items), array_keys($details), $details);
+	return ($check ? 'Outdated ' : 'Updated ') . $file . ': '
+		. preg_replace('~\s+(\*\s+)?~', ' ', implode('; ', $details)); // a type can take more lines
+}
+
+
+/** @param  list<EntityClass>  $changes */
+function summarizeChanges(array $changes, bool $check): string
+{
+	$created = count(array_filter($changes, fn(EntityClass $entity) => $entity->new));
+	$updated = count($changes) - $created;
+	return match (true) {
+		!$changes => 'All classes match the database.',
+		$check => "Outdated: $updated, missing: $created. Run the command without --check to write the changes.",
+		default => "Updated: $updated, created: $created.",
+	};
+}

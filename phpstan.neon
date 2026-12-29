@@ -179,7 +179,7 @@ parameters:
 		-
 			identifier: offsetAccess.notFound
 			message: '#^Offset int\|string might not exist#'
-			count: 3
+			count: 2
 			path: src/Database/Helpers.php
 
 		# Defensive checks that are always true/false per PHPStan type narrowing

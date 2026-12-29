@@ -204,12 +204,14 @@ class MySqlDriver implements Nette\Database\Driver
 				: (string) $row['Column_name'];
 		}
 
-		foreach ($indexes as &$index) {
+		$res = [];
+		foreach ($indexes as $index) {
 			ksort($index['columns']);
 			$index['columns'] = array_values($index['columns']);
+			$res[] = $index;
 		}
 
-		return array_values($indexes);
+		return $res;
 	}
 
 

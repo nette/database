@@ -21,3 +21,16 @@ test('unsigned numbers of MySQL are numbers', function () {
 		Assert::same(IStructure::FIELD_FLOAT, Helpers::detectType("$type UNSIGNED"));
 	}
 });
+
+
+test('identity columns of SQL Server are numbers', function () {
+	foreach (['tinyint', 'smallint', 'int', 'bigint'] as $type) {
+		Assert::same(IStructure::FIELD_INTEGER, Helpers::detectType($type));
+		Assert::same(IStructure::FIELD_INTEGER, Helpers::detectType("$type identity"));
+	}
+
+	foreach (['numeric', 'decimal'] as $type) {
+		Assert::same(IStructure::FIELD_DECIMAL, Helpers::detectType($type));
+		Assert::same(IStructure::FIELD_DECIMAL, Helpers::detectType("$type() identity"));
+	}
+});

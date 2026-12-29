@@ -191,6 +191,39 @@ test('Selection::wherePrimary accepts property keys', function () {
 });
 
 
+test('column of a relation is accepted in both spellings', function () {
+	$explorer = createExplorer(new DefaultEntityMapping(camelCase: true));
+	$connection = $explorer->getConnection();
+	$connection->query('CREATE TABLE article (
+		id INTEGER PRIMARY KEY,
+		title TEXT NOT NULL,
+		written_by INTEGER NOT NULL REFERENCES user_account (id),
+		checked_by INTEGER REFERENCES user_account (id)
+	)');
+	$connection->query("INSERT INTO article VALUES (1, 'First', 1, 2), (2, 'Second', 2, NULL), (3, 'Third', 2, 1)");
+
+	foreach ([['written_by', 'checked_by'], ['writtenBy', 'checkedBy']] as [$writtenBy, $checkedBy]) {
+		$names = [];
+		foreach ($explorer->table('article')->order('id') as $article) {
+			$names[$article->title] = [
+				$article->ref('user_account', $writtenBy)->firstName,
+				$article->ref('user_account', $checkedBy)?->firstName,
+			];
+		}
+		Assert::same(['First' => ['John', 'Jane'], 'Second' => ['Jane', null], 'Third' => ['Jane', 'John']], $names);
+
+		$titles = [];
+		foreach ($explorer->table('user_account')->order('id') as $user) {
+			$titles[$user->firstName] = [
+				array_values($user->related('article', $writtenBy)->order('id')->fetchPairs(null, 'title')),
+				array_values($user->related("article.$checkedBy")->order('id')->fetchPairs(null, 'title')),
+			];
+		}
+		Assert::same(['John' => [['First'], ['Third']], 'Jane' => [['Second', 'Third'], ['First']]], $titles);
+	}
+});
+
+
 test('Selection::insert translates property keys', function () {
 	$explorer = createExplorer(new UpperCaseMapping);
 	$row = $explorer->table('user_account')->insert([

@@ -145,6 +145,10 @@ class ActiveRow implements \IteratorAggregate, IRow
 	 */
 	public function ref(string $key, ?string $throughColumn = null): ?self
 	{
+		if ($throughColumn && $this->entityMapping) {
+			$throughColumn = $this->entityMapping->getColumnName($throughColumn);
+		}
+
 		$row = $this->table->getReferencedTable($this, $key, $throughColumn);
 		if ($row === false) {
 			throw new Nette\MemberAccessException("No reference found for \${$this->table->getName()}->ref($key).");

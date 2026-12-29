@@ -836,8 +836,8 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 	 * inserted row cannot be identified by its primary key. A row with an integer primary key
 	 * is loaded lazily: it holds only the key and fetches the remaining columns on first access.
 	 * Passing a list of rows or a Selection is deprecated, use insertMany() instead.
-	 * @param  iterable<string, mixed>|list<array<string, mixed>>|Selection<ActiveRow>  $data
-	 * @return ($data is non-empty-list<mixed>|Selection<ActiveRow> ? int : T|null)
+	 * @param  iterable<string, mixed>|list<array<string, mixed>>|Selection<covariant ActiveRow>  $data
+	 * @return ($data is non-empty-list<mixed>|Selection<covariant ActiveRow> ? int : T|null)
 	 */
 	public function insert(iterable $data): ActiveRow|int|null
 	{
@@ -936,7 +936,7 @@ class Selection implements \Iterator, IRowContainer, \ArrayAccess, \Countable
 
 	/**
 	 * Inserts multiple rows in a single query and returns the number of affected rows.
-	 * @param  iterable<array<string, mixed>|Nette\Database\Row>|Selection<ActiveRow>  $data
+	 * @param  iterable<array<string, mixed>|Nette\Database\Row>|Selection<covariant ActiveRow>  $data
 	 */
 	public function insertMany(iterable $data): int
 	{

@@ -254,8 +254,8 @@ class GroupedSelection extends Selection
 
 
 	/**
-	 * @param  iterable<mixed>|Selection<ActiveRow>  $data
-	 * @return ($data is non-empty-list<mixed>|Selection<ActiveRow> ? int : T|null)
+	 * @param  iterable<mixed>|Selection<covariant ActiveRow>  $data
+	 * @return ($data is non-empty-list<mixed>|Selection<covariant ActiveRow> ? int : T|null)
 	 */
 	public function insert(iterable $data): ActiveRow|int|null
 	{
@@ -272,7 +272,7 @@ class GroupedSelection extends Selection
 
 
 	/**
-	 * @param  iterable<array<string, mixed>|Nette\Database\Row>|Selection<ActiveRow>  $data
+	 * @param  iterable<array<string, mixed>|Nette\Database\Row>|Selection<covariant ActiveRow>  $data
 	 */
 	public function insertMany(iterable $data): int
 	{

@@ -6,7 +6,7 @@
  */
 
 use Nette\Database\{Helpers, ResultSet, Row};
-use Nette\Database\Table\{ActiveRow, Selection};
+use Nette\Database\Table\{ActiveRow, GroupedSelection, Selection};
 use function PHPStan\Testing\assertType;
 
 
@@ -157,4 +157,28 @@ function testSelectionInsertMany(Selection $selection, Selection $source): void
 	// insertMany() always returns the number of affected rows
 	assertType('int', $selection->insertMany([['name' => 'Alice'], ['name' => 'Bob']]));
 	assertType('int', $selection->insertMany($source));
+}
+
+
+class BookRow extends ActiveRow
+{
+}
+
+
+/**
+ * @param Selection<ActiveRow> $selection
+ * @param GroupedSelection<ActiveRow> $grouped
+ * @param Selection<BookRow> $source
+ */
+function testInsertFromSelectionOfMappedTable(
+	Selection $selection,
+	GroupedSelection $grouped,
+	Selection $source,
+): void
+{
+	// rows of any class can be the source
+	assertType('int', $selection->insert($source));
+	assertType('int', $selection->insertMany($source));
+	assertType('int', $grouped->insert($source));
+	assertType('int', $grouped->insertMany($source));
 }

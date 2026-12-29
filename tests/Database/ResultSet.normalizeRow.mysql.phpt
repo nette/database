@@ -62,10 +62,10 @@ Assert::equal([
 	'decimal2' => 0.5,
 	'float' => 0.5,
 	'double' => 0.5,
-	'date' => new DateTime('0000-00-00 00:00:00'),
+	'date' => @new DateTime('0000-00-00 00:00:00'), // @ nette/utils 4.0 warns about it
 	'time' => new DateInterval('P0D'),
-	'datetime' => new DateTime('0000-00-00 00:00:00'),
-	'timestamp' => new DateTime('0000-00-00 00:00:00'),
+	'datetime' => @new DateTime('0000-00-00 00:00:00'), // @ nette/utils 4.0 warns about it
+	'timestamp' => @new DateTime('0000-00-00 00:00:00'), // @ nette/utils 4.0 warns about it
 	'year' => 2000,
 	'char' => '',
 	'varchar' => '',
@@ -81,7 +81,7 @@ Assert::equal([
 	'longtext' => '',
 	'enum' => 'b',
 	'set' => '',
-], (array) $res->fetch());
+], (array) @$res->fetch()); // @ the same
 
 Assert::same([
 	'unsigned_int' => null,

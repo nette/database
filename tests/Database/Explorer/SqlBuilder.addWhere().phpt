@@ -137,7 +137,7 @@ test('test empty array', function () use ($explorer) {
 		$sqlBuilder->addWhere('NOT id', []);
 	}, Nette\InvalidArgumentException::class, 'Possible SQL query corruption. Add parentheses around operators.');
 
-	Assert::same(reformat('SELECT * FROM [book] WHERE ([id] IS NULL AND FALSE) AND ([id] IS NULL OR TRUE) AND (NOT ([id] IS NULL AND FALSE))'), $sqlBuilder->buildSelectQuery());
+	Assert::same(reformat('SELECT * FROM [book] WHERE ([id] IS NULL IS NULL) AND ([id] IS NULL IS NOT NULL) AND (NOT ([id] IS NULL IS NULL))'), $sqlBuilder->buildSelectQuery());
 });
 
 
@@ -293,4 +293,23 @@ test('refused condition leaves nothing in the query', function () use ($explorer
 
 	Assert::same(reformat('SELECT * FROM [book] WHERE ([id] > ?)'), $books->getSql());
 	Assert::same([0], $books->getSqlBuilder()->getParameters());
+});
+
+
+test('empty array does not affect the conditions next to it', function () use ($explorer, $driverName) {
+	if ($driverName === 'sqlsrv') { // the generated SQL is not supported on SQL Server
+		return;
+	}
+
+	foreach ([ // books of the author 11 are 1 and 2
+		[['id', []], []],
+		[['id NOT', []], [1, 2, 3, 4]],
+		[['NOT (id ?)', []], [1, 2, 3, 4]],
+		[['author_id = ? AND id NOT (?)', 11, []], [1, 2]],
+		[['(author_id = ? AND id NOT ?)', 11, []], [1, 2]],
+		[['author_id = ? OR id IN (?)', 11, []], [1, 2]],
+	] as [$args, $expected]) {
+		$books = $explorer->table('book')->where(...$args)->order('id');
+		Assert::same($expected, array_keys($books->fetchPairs('id', 'title')), $books->getSql());
+	}
 });

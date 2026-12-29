@@ -405,8 +405,8 @@ class SqlBuilder
 						}
 
 						$replace = $hasPrefixNot
-							? 'IS NULL OR TRUE'
-							: 'IS NULL AND FALSE';
+							? 'IS NULL IS NOT NULL' // always true, binds tighter than AND, OR and NOT
+							: 'IS NULL IS NULL'; // always false
 						$arg = null;
 					} else {
 						$replace = $match[2][0] . '(?)';
